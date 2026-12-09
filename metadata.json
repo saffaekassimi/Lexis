@@ -1,0 +1,6 @@
+{
+  "name": "LexiArabe",
+  "description": "Dictionnaire interactif français-arabe en 26 modules (A à Z) avec définitions, traductions arabes, images, quiz, XP, étoiles, badges, feux d'artifice, tuteur IA mot par mot et classement global.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
