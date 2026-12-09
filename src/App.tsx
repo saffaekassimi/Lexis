@@ -166,22 +166,15 @@ export default function App() {
     const alreadySaved = progress.customWords.some((w) => w.id === word.id);
     commitProgress((prev) => {
       const existsCustom = prev.customWords.some((w) => w.id === word.id);
-      const existsLearned = prev.learnedWordIds.includes(word.id);
-      const xpGain = existsLearned ? 0 : 15;
-      return withDailyActivityDelta(
-        {
-          ...prev,
-          xp: prev.xp + xpGain,
-          learnedWordIds: existsLearned ? prev.learnedWordIds : [...prev.learnedWordIds, word.id],
-          customWords: existsCustom ? prev.customWords : [word, ...prev.customWords],
-        },
-        { xpEarned: xpGain, wordsLearned: existsLearned ? 0 : 1 },
-      );
+      return {
+        ...prev,
+        customWords: existsCustom ? prev.customWords : [word, ...prev.customWords],
+      };
     });
     setToastText(
       alreadySaved
         ? `« ${word.word} » est déjà dans votre dictionnaire.`
-        : `« ${word.word} » ajouté · +15 XP`,
+        : `« ${word.word} » enregistré dans votre dictionnaire.`,
     );
   };
 
