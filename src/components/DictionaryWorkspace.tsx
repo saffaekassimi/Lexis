@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   BookOpen,
   Check,
+  ChevronLeft,
+  ChevronRight,
   GraduationCap,
   Lock,
   MessageSquare,
@@ -37,6 +39,8 @@ function getGreetingPrefix(): string {
   return 'Bonjour';
 }
 
+const PAGE_SIZE = 24;
+
 export function DictionaryWorkspace({
   progress,
   selectedLetter,
@@ -54,6 +58,11 @@ export function DictionaryWorkspace({
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const [moduleFilter, setModuleFilter] = useState<'all' | 'unlearned' | 'learned'>('all');
   const [moduleSearch, setModuleSearch] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedLetter, moduleFilter, moduleSearch]);
 
   const activeModule =
     ALPHABET_MODULES.find((m) => m.letter === selectedLetter) || ALPHABET_MODULES[0];
@@ -167,13 +176,18 @@ export function DictionaryWorkspace({
     );
   });
 
+  const totalPages = Math.max(1, Math.ceil(visibleWords.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStart = (safePage - 1) * PAGE_SIZE;
+  const paginatedWords = visibleWords.slice(pageStart, pageStart + PAGE_SIZE);
+
   return (
     <div className="space-y-10">
       {/* Hero Split */}
       <section className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
-        <div className="flex flex-col justify-between rounded-2xl border border-indigo-100 bg-white p-6 dark:border-slate-800 dark:bg-[#11182E] sm:p-8 lg:col-span-7">
+        <div className="lexis-surface flex flex-col justify-between rounded-2xl border p-6 sm:p-8 lg:col-span-7">
           <div>
-            <p className="mb-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-violet-700 dark:text-violet-300">
+            <p className="lexis-accent-text mb-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
               <span>
                 {greetingPrefix}, {progress.playerName} !
               </span>
@@ -189,8 +203,8 @@ export function DictionaryWorkspace({
               Maîtrisez le dictionnaire français et sa traduction arabe sur Lexis
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-300">
-              Explorez chaque lettre de l’alphabet avec définitions précises, phonétique,
-              prononciation audio claire et écriture arabe vocalisée. Validez chaque module avec
+              Explorez {ALL_WORDS.length.toLocaleString('fr-FR')} mots classés de A à Z avec définitions
+              précises, phonétique, prononciation audio et écriture arabe. Validez chaque module avec
               vos 3 cœurs de vie au quiz pour décrocher une étoile et débloquer la lettre suivante.
             </p>
           </div>
@@ -199,7 +213,7 @@ export function DictionaryWorkspace({
             <button
               type="button"
               onClick={() => setQuizActive(true)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:from-blue-700 hover:to-violet-700 whitespace-nowrap shrink-0"
+              className="lexis-gradient inline-flex min-h-11 items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95 whitespace-nowrap shrink-0"
             >
               <GraduationCap className="h-4 w-4" />
               <span>Passer le quiz du Module {activeModule.letter}</span>
@@ -207,7 +221,7 @@ export function DictionaryWorkspace({
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-indigo-100 bg-slate-100 dark:border-slate-800 dark:bg-[#11182E] lg:col-span-5">
+        <div className="lexis-surface overflow-hidden rounded-2xl border lg:col-span-5">
           <img
             src="/src/assets/images/hero_lexicon_atelier_1796823676187.jpg"
             alt="Atelier de lexicographie franco-arabe Lexis avec dictionnaire manuscrit et astrolabe"
@@ -222,18 +236,18 @@ export function DictionaryWorkspace({
         aria-label="Indicateurs de progression"
         className="grid grid-cols-2 gap-4 lg:grid-cols-4"
       >
-        <div className="rounded-xl border border-amber-200/80 bg-white p-4 dark:border-amber-700/40 dark:bg-[#11182E]">
+        <div className="lexis-surface rounded-xl border border-amber-200/80 p-4 dark:border-amber-700/40">
           <p className="text-xs text-slate-500 dark:text-slate-400">Étoiles obtenues</p>
           <p className="font-mono mt-1 flex items-center gap-2 text-2xl font-semibold text-amber-600 tabular-nums dark:text-amber-400">
             <Star className="h-5 w-5 fill-amber-400 text-amber-500" />
             <span>{starsCount} / 26</span>
           </p>
-          <p className="mt-1 text-xs text-violet-700 dark:text-violet-300">{level.title}</p>
+          <p className="lexis-accent-text mt-1 text-xs">{level.title}</p>
         </div>
 
-        <div className="rounded-xl border border-indigo-100 bg-white p-4 dark:border-slate-800 dark:bg-[#11182E]">
+        <div className="lexis-surface rounded-xl border p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Expérience totale</p>
-          <p className="font-mono mt-1 text-2xl font-semibold text-blue-700 tabular-nums dark:text-blue-400">
+          <p className="lexis-accent-text font-mono mt-1 text-2xl font-semibold tabular-nums">
             {progress.xp.toLocaleString('fr-FR')} XP
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -241,17 +255,17 @@ export function DictionaryWorkspace({
           </p>
         </div>
 
-        <div className="rounded-xl border border-indigo-100 bg-white p-4 dark:border-slate-800 dark:bg-[#11182E]">
+        <div className="lexis-surface rounded-xl border p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Mots maîtrisés</p>
           <p className="font-mono mt-1 text-2xl font-semibold text-slate-900 tabular-nums dark:text-white">
-            {progress.learnedWordIds.length}
+            {progress.learnedWordIds.length.toLocaleString('fr-FR')}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {ALL_WORDS.length} mots de base + recherches
+            {ALL_WORDS.length.toLocaleString('fr-FR')} mots de base + recherches
           </p>
         </div>
 
-        <div className="rounded-xl border border-indigo-100 bg-white p-4 dark:border-slate-800 dark:bg-[#11182E]">
+        <div className="lexis-surface rounded-xl border p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Modules terminés</p>
           <p className="font-mono mt-1 text-2xl font-semibold text-slate-900 tabular-nums dark:text-white">
             {completedCount} / 26
@@ -263,7 +277,7 @@ export function DictionaryWorkspace({
       </section>
 
       {/* Universal Dictionary AI Search */}
-      <section className="rounded-2xl border border-indigo-100 bg-white p-6 dark:border-slate-800 dark:bg-[#11182E]">
+      <section className="lexis-surface rounded-2xl border p-6">
         <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-display text-xl font-semibold text-slate-900 dark:text-white">
@@ -294,7 +308,7 @@ export function DictionaryWorkspace({
           <button
             type="submit"
             disabled={lookupLoading || !lookupQuery.trim()}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:from-blue-700 hover:to-violet-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+            className="lexis-gradient inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             <BookOpen className="h-4 w-4" />
             <span>{lookupLoading ? 'Recherche...' : 'Consulter le dictionnaire'}</span>
@@ -330,7 +344,7 @@ export function DictionaryWorkspace({
                 <p className="text-xs text-slate-500 dark:text-slate-400" dir="ltr">
                   Traduction arabe
                 </p>
-                <p className="arabic-script mt-1 text-2xl font-bold text-indigo-800 dark:text-violet-300">
+                <p className="lexis-accent-text arabic-script mt-1 text-2xl font-bold">
                   {lookupResult.arabic}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400" dir="ltr">
@@ -345,9 +359,9 @@ export function DictionaryWorkspace({
                       onClick={() =>
                         handlePlayAudio(`lookup-fr-${lookupResult.id}`, lookupResult.word, 'fr-FR')
                       }
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 whitespace-nowrap shrink-0 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      className="lexis-surface inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium text-slate-700 hover:opacity-85 whitespace-nowrap shrink-0 dark:text-slate-200"
                     >
-                      <Volume2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                      <Volume2 className="lexis-accent-text h-3.5 w-3.5" />
                       <span>
                         {playingAudioId === `lookup-fr-${lookupResult.id}` ? 'Lecture...' : 'FR'}
                       </span>
@@ -362,9 +376,9 @@ export function DictionaryWorkspace({
                           lookupResult.arabicTransliteration,
                         )
                       }
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 whitespace-nowrap shrink-0 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      className="lexis-surface inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium text-slate-700 hover:opacity-85 whitespace-nowrap shrink-0 dark:text-slate-200"
                     >
-                      <Volume2 className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+                      <Volume2 className="lexis-accent-text h-3.5 w-3.5" />
                       <span>
                         {playingAudioId === `lookup-ar-${lookupResult.id}` ? 'Lecture...' : 'AR'}
                       </span>
@@ -374,7 +388,7 @@ export function DictionaryWorkspace({
                 <button
                   type="button"
                   onClick={() => onAddCustomWord(lookupResult)}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 whitespace-nowrap shrink-0"
+                  className="lexis-gradient inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-95 whitespace-nowrap shrink-0"
                 >
                   <Check className="h-3.5 w-3.5" />
                   <span>Enregistrer (+15 XP)</span>
@@ -421,9 +435,9 @@ export function DictionaryWorkspace({
                 }`}
                 className={`relative flex h-14 flex-col items-center justify-center rounded-xl border text-sm font-semibold transition-colors ${
                   isSelected
-                    ? 'border-violet-600 bg-gradient-to-br from-blue-600 to-violet-600 text-white shadow-sm'
+                    ? 'lexis-gradient-br lexis-accent-border text-white shadow-sm'
                     : unlocked
-                    ? 'border-indigo-100 bg-white text-slate-800 hover:border-blue-500 hover:bg-indigo-50/50 dark:border-slate-800 dark:bg-[#11182E] dark:text-slate-100 dark:hover:border-violet-400'
+                    ? 'lexis-surface text-slate-800 hover:opacity-90 dark:text-slate-100'
                     : 'cursor-not-allowed border-slate-200/70 bg-slate-100/70 text-slate-400 dark:border-slate-800/70 dark:bg-slate-900/40 dark:text-slate-600'
                 }`}
               >
@@ -477,7 +491,7 @@ export function DictionaryWorkspace({
           <button
             type="button"
             onClick={() => setQuizActive((v) => !v)}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:from-blue-700 hover:to-violet-700 whitespace-nowrap shrink-0"
+            className="lexis-gradient inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95 whitespace-nowrap shrink-0"
           >
             <GraduationCap className="h-4 w-4" />
             <span>
@@ -497,9 +511,9 @@ export function DictionaryWorkspace({
           />
         ) : (
           <div className="space-y-5">
-            <div className="flex flex-col gap-3 rounded-xl border border-indigo-100 bg-white p-3.5 dark:border-slate-800 dark:bg-[#11182E] sm:flex-row sm:items-center sm:justify-between">
+            <div className="lexis-surface flex flex-col gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative flex-1 sm:max-w-xs">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-indigo-400" />
+                <Search className="lexis-accent-text pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-75" />
                 <input
                   type="text"
                   value={moduleSearch}
@@ -524,8 +538,8 @@ export function DictionaryWorkspace({
                     onClick={() => setModuleFilter(tab.id)}
                     className={`min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                       moduleFilter === tab.id
-                        ? 'bg-gradient-to-r from-blue-600 to-violet-600 text-white'
-                        : 'border border-indigo-100 bg-slate-50 text-slate-600 hover:bg-indigo-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                        ? 'lexis-gradient text-white'
+                        : 'lexis-subtle-bg text-slate-700 hover:opacity-85 dark:text-slate-200'
                     }`}
                   >
                     {tab.label}
@@ -534,8 +548,22 @@ export function DictionaryWorkspace({
               </div>
             </div>
 
+            {visibleWords.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <span className="font-mono tabular-nums">
+                  Affichage {pageStart + 1}–{Math.min(pageStart + PAGE_SIZE, visibleWords.length)} sur{' '}
+                  {visibleWords.length} mots
+                </span>
+                {totalPages > 1 && (
+                  <span className="font-mono tabular-nums">
+                    Page {safePage} / {totalPages}
+                  </span>
+                )}
+              </div>
+            )}
+
             {visibleWords.length === 0 ? (
-              <div className="rounded-2xl border border-indigo-100 bg-white p-8 text-center dark:border-slate-800 dark:bg-[#11182E]">
+              <div className="lexis-surface rounded-2xl border p-8 text-center">
                 <p className="text-sm text-slate-600 dark:text-slate-300">
                   Aucun mot ne correspond à votre filtre dans le module {activeModule.letter}.
                 </p>
@@ -545,14 +573,15 @@ export function DictionaryWorkspace({
                     setModuleFilter('all');
                     setModuleSearch('');
                   }}
-                  className="mt-3 inline-flex min-h-9 items-center rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                  className="lexis-gradient mt-3 inline-flex min-h-9 items-center rounded-lg px-4 py-1.5 text-xs font-semibold text-white hover:opacity-95"
                 >
                   Réinitialiser les filtres
                 </button>
               </div>
             ) : (
+              <>
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {visibleWords.map((word) => {
+                {paginatedWords.map((word) => {
                   const isLearned = progress.learnedWordIds.includes(word.id);
                   const frAudioKey = `${word.id}-fr`;
                   const arAudioKey = `${word.id}-ar`;
@@ -560,7 +589,7 @@ export function DictionaryWorkspace({
               return (
                 <article
                   key={word.id}
-                  className="group flex flex-col overflow-hidden rounded-2xl border border-indigo-100 bg-white transition-colors hover:border-indigo-300 dark:border-slate-800 dark:bg-[#11182E] dark:hover:border-violet-700/70"
+                  className="lexis-surface group flex flex-col overflow-hidden rounded-2xl border transition-colors"
                 >
                   <WordIllustration word={word} className="aspect-4/3 w-full" />
 
@@ -627,7 +656,7 @@ export function DictionaryWorkspace({
                         )}
                         <div className="ml-auto text-right">
                           <p
-                            className="arabic-script text-2xl font-bold text-indigo-800 dark:text-violet-300"
+                            className="lexis-accent-text arabic-script text-2xl font-bold"
                             dir="rtl"
                           >
                             {word.arabic}
@@ -646,7 +675,7 @@ export function DictionaryWorkspace({
                         className={`inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                           isLearned
                             ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-950'
-                            : 'bg-blue-600 text-white hover:bg-blue-700 dark:bg-indigo-600 dark:hover:bg-indigo-500'
+                            : 'lexis-gradient text-white hover:opacity-95'
                         }`}
                       >
                         <Check className="h-3.5 w-3.5" />
@@ -658,7 +687,7 @@ export function DictionaryWorkspace({
                         onClick={() => onOpenAiWithWord(word.word)}
                         aria-label={`Pratiquer le mot ${word.word} avec le Tuteur IA`}
                         title="Pratiquer avec le Tuteur IA"
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-indigo-100 text-indigo-700 transition-colors hover:bg-indigo-50 shrink-0 dark:border-slate-700 dark:text-violet-300 dark:hover:bg-slate-800"
+                        className="lexis-surface lexis-accent-text inline-flex h-10 w-10 items-center justify-center rounded-lg border transition-opacity hover:opacity-80 shrink-0"
                       >
                         <MessageSquare className="h-4 w-4" />
                       </button>
@@ -668,6 +697,44 @@ export function DictionaryWorkspace({
               );
             })}
               </div>
+
+              {totalPages > 1 && (
+                <nav
+                  aria-label="Pagination du module"
+                  className="lexis-surface flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3"
+                >
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => {
+                      setCurrentPage((p) => Math.max(1, p - 1));
+                      window.scrollTo({ top: 320, behavior: 'smooth' });
+                    }}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    <span>Précédent</span>
+                  </button>
+
+                  <span className="font-mono text-xs font-semibold text-slate-700 tabular-nums dark:text-slate-200">
+                    Page {safePage} sur {totalPages} · {visibleWords.length} fiches
+                  </span>
+
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => {
+                      setCurrentPage((p) => Math.min(totalPages, p + 1));
+                      window.scrollTo({ top: 320, behavior: 'smooth' });
+                    }}
+                    className="lexis-gradient inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <span>Suivant</span>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </nav>
+              )}
+              </>
             )}
           </div>
         )}

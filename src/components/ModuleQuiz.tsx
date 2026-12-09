@@ -13,18 +13,27 @@ import { ALL_WORDS } from '../data/dictionary';
 import type { AlphabetModule, DictionaryWord } from '../types';
 import { speakText } from '../utils/speech';
 
+type QuestionKind = 'ar-to-fr' | 'fr-to-ar' | 'fr-to-def' | 'def-to-fr';
+
+interface QuizOption {
+  id: string;
+  label: string;
+  subLabel?: string;
+  isArabicOption?: boolean;
+}
+
 interface QuizQuestion {
   id: string;
+  kind: QuestionKind;
   word: DictionaryWord;
   promptLabel: string;
   promptMain: string;
   promptSub?: string;
   isArabicPrompt: boolean;
-  options: Array<{
-    id: string;
-    label: string;
-    subLabel?: string;
-  }>;
+  canSpeakPrompt: boolean;
+  speakTextValue: string;
+  speakLang: 'fr-FR' | 'ar-SA';
+  options: QuizOption[];
   correctOptionId: string;
   explanation: string;
 }
@@ -42,23 +51,7 @@ interface ModuleQuizProps {
 }
 
 const MAX_HEARTS = 3;
-
-function pickDistractors(target: DictionaryWord, count: number, seedOffset: number): DictionaryWord[] {
-  const pool = ALL_WORDS.filter((w) => w.id !== target.id);
-  const selected: DictionaryWord[] = [];
-  let cursor = (target.word.charCodeAt(0) * 7 + seedOffset * 13) % pool.length;
-  const used = new Set<string>();
-
-  while (selected.length < count && used.size < pool.length) {
-    const candidate = pool[cursor % pool.length];
-    if (!used.has(candidate.id)) {
-      used.add(candidate.id);
-      selected.push(candidate);
-    }
-    cursor += 11;
-  }
-  return selected;
-}
+const QUESTIONS_PER_QUIZ = 16; // 4 questions x 4 question types
 
 function deterministicShuffle<T>(items: T[], seed: number): T[] {
   const copy = [...items];
@@ -71,39 +64,202 @@ function deterministicShuffle<T>(items: T[], seed: number): T[] {
   return copy;
 }
 
-// Covers EVERY word of the module, asking for its French translation / French meaning!
-function buildQuizQuestions(module: AlphabetModule, attemptSeed: number): QuizQuestion[] {
-  return module.words.map((word, index) => {
-    const distractors = pickDistractors(word, 3, index + attemptSeed);
-    const useFrenchDefinitionCue = (index + attemptSeed) % 2 === 1;
+function pickSameLetterDistractors(
+  moduleWords: DictionaryWord[],
+  target: DictionaryWord,
+  count: number,
+  seed: number,
+): DictionaryWord[] {
+  const pool = moduleWords.filter((w) => w.id !== target.id && w.word !== target.word);
+  if (pool.length <= count) return pool;
+  const selected: DictionaryWord[] = [];
+  const usedIds = new Set<string>([target.id]);
+  let cursor = (seed * 17 + target.word.charCodeAt(0) * 5) % pool.length;
+  const step = Math.max(1, (seed % 7) + 3);
 
-    const rawOptions = [
+  let guard = 0;
+  while (selected.length < count && guard < pool.length * 3) {
+    const cand = pool[cursor % pool.length];
+    if (!usedIds.has(cand.id)) {
+      usedIds.add(cand.id);
+      selected.push(cand);
+    }
+    cursor += step;
+    guard++;
+  }
+  return selected;
+}
+
+function pickGlobalDistractors(
+  target: DictionaryWord,
+  count: number,
+  seed: number,
+  requireDistinctArabic = false,
+): DictionaryWord[] {
+  const pool = ALL_WORDS;
+  const selected: DictionaryWord[] = [];
+  const usedIds = new Set<string>([target.id]);
+  const usedArabic = new Set<string>([target.arabic.trim()]);
+  const usedDefs = new Set<string>([target.definition.trim()]);
+
+  let cursor = (seed * 97 + target.word.charCodeAt(0) * 19) % pool.length;
+  const step = 131 + (seed % 29);
+
+  let guard = 0;
+  while (selected.length < count && guard < pool.length) {
+    const cand = pool[cursor % pool.length];
+    const okAr = !requireDistinctArabic || !usedArabic.has(cand.arabic.trim());
+    const okDef = !usedDefs.has(cand.definition.trim());
+    if (!usedIds.has(cand.id) && okAr && okDef && cand.word !== target.word) {
+      usedIds.add(cand.id);
+      usedArabic.add(cand.arabic.trim());
+      usedDefs.add(cand.definition.trim());
+      selected.push(cand);
+    }
+    cursor += step;
+    guard++;
+  }
+  return selected;
+}
+
+function buildQuizQuestions(module: AlphabetModule, attemptSeed: number): QuizQuestion[] {
+  const totalWords = module.words.length;
+  const questionCount = Math.min(QUESTIONS_PER_QUIZ, totalWords);
+
+  // Pick a spread of words across the module that rotates with attemptSeed
+  const shuffledModuleWords = deterministicShuffle(module.words, attemptSeed * 13 + module.index);
+  const chosenWords = shuffledModuleWords.slice(0, questionCount);
+
+  const kinds: QuestionKind[] = ['ar-to-fr', 'fr-to-ar', 'fr-to-def', 'def-to-fr'];
+
+  return chosenWords.map((word, index) => {
+    const kind = kinds[index % kinds.length];
+    const seed = attemptSeed * 31 + index * 11 + module.index;
+
+    if (kind === 'ar-to-fr') {
+      // Type 1: Arabic word -> 3 French words starting with the SAME letter
+      const distractors = pickSameLetterDistractors(module.words, word, 2, seed);
+      const rawOptions: QuizOption[] = [
+        {
+          id: word.id,
+          label: word.word,
+          subLabel: word.partOfSpeech,
+        },
+        ...distractors.map((d) => ({
+          id: d.id,
+          label: d.word,
+          subLabel: d.partOfSpeech,
+        })),
+      ];
+      return {
+        id: `${word.id}-t1-${attemptSeed}`,
+        kind,
+        word,
+        promptLabel: `Question 1/4 · Mot arabe → 3 mots français en « ${module.letter} »`,
+        promptMain: word.arabic,
+        promptSub: `Translittération : ${word.arabicTransliteration}`,
+        isArabicPrompt: true,
+        canSpeakPrompt: true,
+        speakTextValue: word.arabic,
+        speakLang: 'ar-SA',
+        options: deterministicShuffle(rawOptions, seed + 3),
+        correctOptionId: word.id,
+        explanation: `${word.arabic} (${word.arabicTransliteration}) correspond au mot français « ${word.word} » : ${word.definition}`,
+      };
+    }
+
+    if (kind === 'fr-to-ar') {
+      // Type 2: French word -> 3 Arabic words
+      const distractors = pickGlobalDistractors(word, 2, seed, true);
+      const rawOptions: QuizOption[] = [
+        {
+          id: word.id,
+          label: word.arabic,
+          subLabel: word.arabicTransliteration,
+          isArabicOption: true,
+        },
+        ...distractors.map((d) => ({
+          id: d.id,
+          label: d.arabic,
+          subLabel: d.arabicTransliteration,
+          isArabicOption: true,
+        })),
+      ];
+      return {
+        id: `${word.id}-t2-${attemptSeed}`,
+        kind,
+        word,
+        promptLabel: 'Question 2/4 · Mot français → 3 traductions arabes',
+        promptMain: word.word,
+        promptSub: `${word.partOfSpeech} · ${word.phonetic}`,
+        isArabicPrompt: false,
+        canSpeakPrompt: true,
+        speakTextValue: word.word,
+        speakLang: 'fr-FR',
+        options: deterministicShuffle(rawOptions, seed + 5),
+        correctOptionId: word.id,
+        explanation: `« ${word.word} » se traduit en arabe par ${word.arabic} (${word.arabicTransliteration}).`,
+      };
+    }
+
+    if (kind === 'fr-to-def') {
+      // Type 3: French word -> 3 distinct definition sentences of 3 different words
+      const distractors = pickGlobalDistractors(word, 2, seed, false);
+      const rawOptions: QuizOption[] = [
+        {
+          id: word.id,
+          label: word.definition,
+        },
+        ...distractors.map((d) => ({
+          id: d.id,
+          label: d.definition,
+        })),
+      ];
+      return {
+        id: `${word.id}-t3-${attemptSeed}`,
+        kind,
+        word,
+        promptLabel: 'Question 3/4 · Mot français → 3 phrases de sens différents',
+        promptMain: word.word,
+        promptSub: `${word.partOfSpeech} · ${word.phonetic}`,
+        isArabicPrompt: false,
+        canSpeakPrompt: true,
+        speakTextValue: word.word,
+        speakLang: 'fr-FR',
+        options: deterministicShuffle(rawOptions, seed + 7),
+        correctOptionId: word.id,
+        explanation: `Le sens exact de « ${word.word} » est : ${word.definition} (en arabe : ${word.arabic}).`,
+      };
+    }
+
+    // Type 4: French definition / meaning -> 3 French words starting with the SAME letter
+    const distractors = pickSameLetterDistractors(module.words, word, 2, seed + 9);
+    const rawOptions: QuizOption[] = [
       {
         id: word.id,
         label: word.word,
-        subLabel: `${word.partOfSpeech} · ${word.definition}`,
+        subLabel: `${word.partOfSpeech} · ${word.phonetic}`,
       },
       ...distractors.map((d) => ({
         id: d.id,
         label: d.word,
-        subLabel: `${d.partOfSpeech} · ${d.definition}`,
+        subLabel: `${d.partOfSpeech} · ${d.phonetic}`,
       })),
     ];
-
     return {
-      id: `${word.id}-fr-${attemptSeed}`,
+      id: `${word.id}-t4-${attemptSeed}`,
+      kind,
       word,
-      promptLabel: useFrenchDefinitionCue
-        ? 'Traduction en français et sens exact'
-        : 'Traduction en français du mot arabe',
-      promptMain: word.arabic,
-      promptSub: useFrenchDefinitionCue
-        ? `${word.arabicTransliteration} — Indice : « ${word.example.replace(new RegExp(word.word, 'gi'), '____')} »`
-        : `Translittération : ${word.arabicTransliteration}`,
-      isArabicPrompt: true,
-      options: deterministicShuffle(rawOptions, index + attemptSeed + 7),
+      promptLabel: `Question 4/4 · Définition → 3 mots français en « ${module.letter} »`,
+      promptMain: word.definition,
+      promptSub: `Classe grammaticale : ${word.partOfSpeech}`,
+      isArabicPrompt: false,
+      canSpeakPrompt: false,
+      speakTextValue: word.word,
+      speakLang: 'fr-FR',
+      options: deterministicShuffle(rawOptions, seed + 11),
       correctOptionId: word.id,
-      explanation: `${word.arabic} (${word.arabicTransliteration}) se traduit en français par « ${word.word} » : ${word.definition}`,
+      explanation: `Cette définition décrit « ${word.word} » (${word.arabic}).`,
     };
   });
 }
@@ -170,10 +326,10 @@ export function ModuleQuiz({ module, alreadyCompleted, onCancel, onComplete }: M
   if (finished) {
     const passed = !heartsDepleted && correctCount >= Math.max(1, questions.length - 2);
     return (
-      <div className="mx-auto max-w-2xl rounded-2xl border border-indigo-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#11182E] sm:p-8">
+      <div className="lexis-surface mx-auto max-w-2xl rounded-2xl border p-6 shadow-sm sm:p-8">
         <div className="mb-6 flex items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-medium text-violet-700 dark:text-violet-300">
+            <p className="lexis-accent-text text-xs font-medium">
               Bilan du quiz · Module {module.letter}
             </p>
             <h2 className="font-display text-2xl font-semibold text-slate-900 dark:text-white">
@@ -197,7 +353,10 @@ export function ModuleQuiz({ module, alreadyCompleted, onCancel, onComplete }: M
           <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
             Cœurs restants :
           </span>
-          <div className="flex items-center gap-1" aria-label={`${heartsRemaining} cœurs restants sur 3`}>
+          <div
+            className="flex items-center gap-1"
+            aria-label={`${heartsRemaining} cœurs restants sur 3`}
+          >
             {Array.from({ length: MAX_HEARTS }).map((_, idx) => (
               <Heart
                 key={idx}
@@ -222,7 +381,7 @@ export function ModuleQuiz({ module, alreadyCompleted, onCancel, onComplete }: M
           bonnes réponses ({mistakes} faute{mistakes > 1 ? 's' : ''}).{' '}
           {passed
             ? 'Vous avez conservé vos cœurs : le module suivant est désormais ouvert et votre étoile a été ajoutée.'
-            : 'Vous avez atteint la limite de 3 fautes. Recommencez avec 3 nouveaux cœurs pour valider ce module et passer au suivant.'}
+            : 'Vous avez atteint la limite de 3 fautes. Recommencez avec 3 nouveaux cœurs et une nouvelle série de mots pour valider ce module.'}
         </p>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -232,12 +391,12 @@ export function ModuleQuiz({ module, alreadyCompleted, onCancel, onComplete }: M
             className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 whitespace-nowrap shrink-0 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <RotateCcw className="h-4 w-4" />
-            <span>Recommencer (3 cœurs)</span>
+            <span>Nouvelle série (3 cœurs)</span>
           </button>
           <button
             type="button"
             onClick={onCancel}
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2 text-sm font-semibold text-white transition-colors hover:from-blue-700 hover:to-violet-700 whitespace-nowrap shrink-0"
+            className="lexis-gradient inline-flex min-h-10 items-center gap-2 rounded-lg px-5 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-95 whitespace-nowrap shrink-0"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Retour au module</span>
@@ -247,10 +406,12 @@ export function ModuleQuiz({ module, alreadyCompleted, onCancel, onComplete }: M
     );
   }
 
-  const progressPct = Math.round(((currentIndex + (hasAnswered ? 1 : 0)) / questions.length) * 100);
+  const progressPct = Math.round(
+    ((currentIndex + (hasAnswered ? 1 : 0)) / questions.length) * 100,
+  );
 
   return (
-    <div className="mx-auto max-w-2xl rounded-2xl border border-indigo-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#11182E] sm:p-8">
+    <div className="lexis-surface mx-auto max-w-2xl rounded-2xl border p-6 shadow-sm sm:p-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <button
           type="button"
@@ -288,10 +449,10 @@ export function ModuleQuiz({ module, alreadyCompleted, onCancel, onComplete }: M
 
         <div className="flex items-center gap-3 text-sm text-slate-600 dark:text-slate-300">
           <span className="font-mono tabular-nums">
-            Mot {currentIndex + 1} / {questions.length}
+            Question {currentIndex + 1} / {questions.length}
           </span>
           <span aria-hidden="true">·</span>
-          <span className="font-mono font-medium text-blue-700 tabular-nums dark:text-violet-300">
+          <span className="lexis-accent-text font-mono font-medium tabular-nums">
             Score {correctCount}
           </span>
         </div>
@@ -299,37 +460,52 @@ export function ModuleQuiz({ module, alreadyCompleted, onCancel, onComplete }: M
 
       <div className="mb-6 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-blue-600 to-violet-600 transition-transform duration-300"
+          className="lexis-gradient h-full rounded-full transition-all duration-300"
           style={{ width: `${progressPct}%` }}
         />
       </div>
 
       <div className="mb-6">
-        <p className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">
-          Module {module.letter} · {currentQuestion.promptLabel} (3 fautes max)
+        <p className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+          Module {module.letter} · {currentQuestion.promptLabel} (3 choix · 3 cœurs)
         </p>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2
-            className="arabic-script text-4xl font-bold text-slate-900 dark:text-white"
-            dir="rtl"
-          >
-            {currentQuestion.promptMain}
-          </h2>
-          <button
-            type="button"
-            onClick={() =>
-              speakText(
-                currentQuestion.word.arabic,
-                'ar-SA',
-                currentQuestion.word.arabicTransliteration,
-              )
-            }
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 dark:border-slate-700 dark:text-violet-300 dark:hover:bg-slate-800"
-          >
-            <Volume2 className="h-3.5 w-3.5" />
-            <span>Écouter le mot</span>
-          </button>
+          {currentQuestion.isArabicPrompt ? (
+            <h2
+              className="arabic-script text-4xl font-bold text-slate-900 dark:text-white"
+              dir="rtl"
+            >
+              {currentQuestion.promptMain}
+            </h2>
+          ) : currentQuestion.kind === 'def-to-fr' ? (
+            <h2 className="text-lg font-medium leading-relaxed text-slate-900 dark:text-white">
+              « {currentQuestion.promptMain} »
+            </h2>
+          ) : (
+            <h2 className="font-display text-3xl font-semibold text-slate-900 dark:text-white">
+              {currentQuestion.promptMain}
+            </h2>
+          )}
+
+          {currentQuestion.canSpeakPrompt && (
+            <button
+              type="button"
+              onClick={() =>
+                speakText(
+                  currentQuestion.speakTextValue,
+                  currentQuestion.speakLang,
+                  currentQuestion.word.arabicTransliteration,
+                )
+              }
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 whitespace-nowrap shrink-0 dark:border-slate-700 dark:text-violet-300 dark:hover:bg-slate-800"
+            >
+              <Volume2 className="h-3.5 w-3.5" />
+              <span>Écouter le mot</span>
+            </button>
+          )}
         </div>
+
         {currentQuestion.promptSub && (
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
             {currentQuestion.promptSub}
@@ -360,18 +536,29 @@ export function ModuleQuiz({ module, alreadyCompleted, onCancel, onComplete }: M
 
           return (
             <button
-              key={opt.id}
+              key={`${opt.id}-${idx}`}
               type="button"
               disabled={hasAnswered}
               onClick={() => handleSelectOption(opt.id)}
               className={`flex min-h-12 w-full items-center justify-between gap-4 rounded-xl border p-4 text-left transition-colors ${cardClass}`}
             >
-              <div className="flex items-start gap-3">
+              <div className="flex flex-1 items-start gap-3">
                 <span className="font-mono mt-0.5 text-xs font-semibold text-slate-400 tabular-nums dark:text-slate-500">
                   0{idx + 1}
                 </span>
-                <div>
-                  <span className="font-display block text-base font-semibold">{opt.label}</span>
+                <div className={opt.isArabicOption ? 'flex-1 text-right' : 'flex-1'}>
+                  <span
+                    dir={opt.isArabicOption ? 'rtl' : 'ltr'}
+                    className={
+                      opt.isArabicOption
+                        ? 'arabic-script block text-2xl font-bold'
+                        : currentQuestion.kind === 'fr-to-def'
+                        ? 'block text-sm font-medium leading-relaxed'
+                        : 'font-display block text-lg font-semibold'
+                    }
+                  >
+                    {opt.label}
+                  </span>
                   {opt.subLabel && (
                     <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
                       {opt.subLabel}
@@ -413,7 +600,7 @@ export function ModuleQuiz({ module, alreadyCompleted, onCancel, onComplete }: M
           <button
             type="button"
             onClick={handleNext}
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2 text-sm font-semibold text-white transition-colors hover:from-blue-700 hover:to-violet-700 whitespace-nowrap shrink-0"
+            className="lexis-gradient inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-5 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-95 whitespace-nowrap shrink-0"
           >
             <span>
               {heartsDepleted

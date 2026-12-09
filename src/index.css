@@ -6,11 +6,71 @@
     --font-display: "Fraunces", Georgia, serif;
     --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+    /* Default Theme Variant: Sapphire & Amethyst (Light) */
+    --lexis-canvas: #f8fafc;
+    --lexis-surface: #ffffff;
+    --lexis-border: #e0e7ff;
+    --lexis-accent-from: #2563eb;
+    --lexis-accent-to: #7c3aed;
+    --lexis-accent-text: #1d4ed8;
+    --lexis-subtle-bg: #eef2ff;
+  }
+
+  :root[data-theme-variant="ocean"] {
+    --lexis-canvas: #ecfeff;
+    --lexis-surface: #ffffff;
+    --lexis-border: #bae6fd;
+    --lexis-accent-from: #0284c7;
+    --lexis-accent-to: #0d9488;
+    --lexis-accent-text: #0369a1;
+    --lexis-subtle-bg: #e0f2fe;
+  }
+
+  :root[data-theme-variant="royal"] {
+    --lexis-canvas: #f5f0ff;
+    --lexis-surface: #fcfaff;
+    --lexis-border: #ddd6fe;
+    --lexis-accent-from: #6d28d9;
+    --lexis-accent-to: #c026d3;
+    --lexis-accent-text: #6d28d9;
+    --lexis-subtle-bg: #ede9fe;
+  }
+
+  .dark {
+    --lexis-canvas: #090d1a;
+    --lexis-surface: #11182e;
+    --lexis-border: #1e293b;
+    --lexis-accent-from: #3b82f6;
+    --lexis-accent-to: #8b5cf6;
+    --lexis-accent-text: #a78bfa;
+    --lexis-subtle-bg: #1e1b4b;
+  }
+
+  .dark[data-theme-variant="ocean"] {
+    --lexis-canvas: #041527;
+    --lexis-surface: #0a213b;
+    --lexis-border: #164e63;
+    --lexis-accent-from: #0ea5e9;
+    --lexis-accent-to: #14b8a6;
+    --lexis-accent-text: #38bdf8;
+    --lexis-subtle-bg: #0c2d48;
+  }
+
+  .dark[data-theme-variant="royal"] {
+    --lexis-canvas: #120826;
+    --lexis-surface: #1b0f36;
+    --lexis-border: #3b216b;
+    --lexis-accent-from: #7c3aed;
+    --lexis-accent-to: #d946ef;
+    --lexis-accent-text: #e879f9;
+    --lexis-subtle-bg: #2a1752;
   }
 
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    background-color: var(--lexis-canvas);
   }
 
   h1, h2, .font-display {
@@ -29,6 +89,35 @@
     font-family: "Geeza Pro", "Noto Naskh Arabic", "Amiri", "Segoe UI", Tahoma, Arial, sans-serif;
     line-height: 1.7;
   }
+}
+
+.lexis-canvas {
+  background-color: var(--lexis-canvas);
+}
+
+.lexis-surface {
+  background-color: var(--lexis-surface);
+  border-color: var(--lexis-border);
+}
+
+.lexis-gradient {
+  background-image: linear-gradient(to right, var(--lexis-accent-from), var(--lexis-accent-to));
+}
+
+.lexis-gradient-br {
+  background-image: linear-gradient(to bottom right, var(--lexis-accent-from), var(--lexis-accent-to));
+}
+
+.lexis-accent-text {
+  color: var(--lexis-accent-text);
+}
+
+.lexis-accent-border {
+  border-color: var(--lexis-accent-from);
+}
+
+.lexis-subtle-bg {
+  background-color: var(--lexis-subtle-bg);
 }
 
 @media (prefers-reduced-motion: reduce) {

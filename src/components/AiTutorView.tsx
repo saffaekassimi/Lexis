@@ -123,7 +123,7 @@ export function AiTutorView({ initialFocusWord, onAiTurnComplete }: AiTutorViewP
   return (
     <div className="space-y-8">
       <header className="border-b border-slate-200 pb-6 dark:border-slate-800">
-        <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">
+        <p className="lexis-accent-text text-xs font-semibold">
           Atelier linguistique interactif · +20 XP par échange
         </p>
         <h1 className="font-display mt-1 text-3xl font-semibold text-slate-900 dark:text-white">
@@ -137,7 +137,7 @@ export function AiTutorView({ initialFocusWord, onAiTurnComplete }: AiTutorViewP
       </header>
 
       {/* Prompt Composer */}
-      <section className="rounded-2xl border border-indigo-100 bg-white p-6 dark:border-slate-800 dark:bg-[#11182E]">
+      <section className="lexis-surface rounded-2xl border p-6">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label
@@ -174,7 +174,7 @@ export function AiTutorView({ initialFocusWord, onAiTurnComplete }: AiTutorViewP
             <button
               type="submit"
               disabled={loading || !prompt.trim()}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:from-blue-700 hover:to-violet-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="lexis-gradient inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               <Send className="h-4 w-4" />
               <span>{loading ? 'Analyse mot par mot...' : 'Corriger et répondre'}</span>
@@ -207,7 +207,7 @@ export function AiTutorView({ initialFocusWord, onAiTurnComplete }: AiTutorViewP
           {turns.map((turn) => (
             <article
               key={turn.id}
-              className="overflow-hidden rounded-2xl border border-indigo-100 bg-white dark:border-slate-800 dark:bg-[#11182E]"
+              className="lexis-surface overflow-hidden rounded-2xl border"
             >
               {/* User Original Header */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-6 py-4 dark:border-slate-800 dark:bg-slate-900/60">

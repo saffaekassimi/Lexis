@@ -142,7 +142,7 @@ export function ProgressionView({
   return (
     <div className="space-y-10">
       <header className="border-b border-slate-200 pb-6 dark:border-slate-800">
-        <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">
+        <p className="lexis-accent-text text-xs font-semibold">
           Bonjour {progress.playerName} · Tableau de bord Lexis
         </p>
         <h1 className="font-display mt-1 text-3xl font-semibold text-slate-900 dark:text-white">
@@ -156,7 +156,7 @@ export function ProgressionView({
 
       {/* Level & Global Progress Summary */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-indigo-100 bg-white p-6 dark:border-slate-800 dark:bg-[#11182E] lg:col-span-6">
+        <div className="lexis-surface rounded-2xl border p-6 lg:col-span-6">
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="text-xs text-slate-500 dark:text-slate-400">Rang académique</p>
@@ -179,7 +179,7 @@ export function ProgressionView({
             </div>
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-blue-600 to-violet-600 transition-transform duration-300"
+                className="lexis-gradient h-full rounded-full transition-transform duration-300"
                 style={{ width: `${xpNextProgress}%` }}
               />
             </div>
@@ -187,7 +187,7 @@ export function ProgressionView({
         </div>
 
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:col-span-6">
-          <div className="rounded-2xl border border-indigo-100 bg-white p-4 dark:border-slate-800 dark:bg-[#11182E]">
+          <div className="lexis-surface rounded-2xl border p-4">
             <p className="text-xs text-slate-500 dark:text-slate-400">Alphabet validé</p>
             <p className="font-mono mt-1 text-2xl font-semibold text-slate-900 tabular-nums dark:text-white">
               {masteryPct}%
@@ -197,25 +197,25 @@ export function ProgressionView({
             </p>
           </div>
 
-          <div className="rounded-2xl border border-indigo-100 bg-white p-4 dark:border-slate-800 dark:bg-[#11182E]">
+          <div className="lexis-surface rounded-2xl border p-4">
             <p className="text-xs text-slate-500 dark:text-slate-400">Expérience</p>
-            <p className="font-mono mt-1 text-2xl font-semibold text-blue-700 tabular-nums dark:text-blue-400">
-              {progress.xp}
+            <p className="lexis-accent-text font-mono mt-1 text-2xl font-semibold tabular-nums">
+              {progress.xp.toLocaleString('fr-FR')}
             </p>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">XP cumulés</p>
           </div>
 
-          <div className="rounded-2xl border border-indigo-100 bg-white p-4 dark:border-slate-800 dark:bg-[#11182E]">
+          <div className="lexis-surface rounded-2xl border p-4">
             <p className="text-xs text-slate-500 dark:text-slate-400">Mots appris</p>
             <p className="font-mono mt-1 text-2xl font-semibold text-slate-900 tabular-nums dark:text-white">
-              {progress.learnedWordIds.length}
+              {progress.learnedWordIds.length.toLocaleString('fr-FR')}
             </p>
             <p className="mt-1 text-xs text-slate-500 tabular-nums dark:text-slate-400">
-              base {totalBaseWords} mots
+              base {totalBaseWords.toLocaleString('fr-FR')} mots
             </p>
           </div>
 
-          <div className="rounded-2xl border border-indigo-100 bg-white p-4 dark:border-slate-800 dark:bg-[#11182E]">
+          <div className="lexis-surface rounded-2xl border p-4">
             <p className="text-xs text-slate-500 dark:text-slate-400">Séances IA</p>
             <p className="font-mono mt-1 text-2xl font-semibold text-slate-900 tabular-nums dark:text-white">
               {progress.aiSessionsCount}
@@ -230,7 +230,7 @@ export function ProgressionView({
       {/* Section: Charts (Graphiques) */}
       <section aria-label="Graphiques de progression" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Chart 1: 7-day XP & Activity Bar Chart */}
-        <div className="rounded-2xl border border-indigo-100 bg-white p-6 dark:border-slate-800 dark:bg-[#11182E] lg:col-span-5">
+        <div className="lexis-surface rounded-2xl border p-6 lg:col-span-5">
           <div className="mb-4 flex items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
@@ -256,7 +256,7 @@ export function ProgressionView({
                       title={`${day.label} : ${day.xp} XP · ${day.words} mots · ${day.quizzes} quiz`}
                       className={`w-full max-w-8 rounded-t-md transition-all ${
                         day.xp > 0
-                          ? 'bg-gradient-to-t from-blue-600 to-violet-500'
+                          ? 'lexis-gradient-br'
                           : 'bg-slate-200 dark:bg-slate-800'
                       }`}
                       style={{ height: `${day.xp > 0 ? pct : 6}%` }}
@@ -279,14 +279,14 @@ export function ProgressionView({
         </div>
 
         {/* Chart 2: 26 Modules A-Z Mastery & Quiz Score Bar Chart */}
-        <div className="rounded-2xl border border-indigo-100 bg-white p-6 dark:border-slate-800 dark:bg-[#11182E] lg:col-span-7">
+        <div className="lexis-surface rounded-2xl border p-6 lg:col-span-7">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
                 Graphique de maîtrise par module (A – Z)
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Mots appris (bleu) et score au quiz (violet) sur 5 par lettre
+                Mots appris (bleu) et meilleur score au quiz (violet) par lettre
               </p>
             </div>
             <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-300">
@@ -307,15 +307,16 @@ export function ProgressionView({
                 progress.learnedWordIds.includes(w.id),
               ).length;
               const quizScore = progress.moduleProgress[mod.letter]?.bestScore ?? 0;
+              const totalQuestions = progress.moduleProgress[mod.letter]?.totalQuestions || 16;
               const learnedPct = Math.round((learned / mod.words.length) * 100);
-              const quizPct = Math.round((quizScore / mod.words.length) * 100);
+              const quizPct = Math.round((quizScore / totalQuestions) * 100);
 
               return (
                 <button
                   key={mod.letter}
                   type="button"
                   onClick={() => onOpenModule(mod.letter)}
-                  title={`Module ${mod.letter} : ${learned}/5 mots · Quiz ${quizScore}/5`}
+                  title={`Module ${mod.letter} : ${learned}/${mod.words.length} mots · Quiz ${quizScore}/${totalQuestions}`}
                   className="group flex min-w-5 flex-1 flex-col items-center gap-1 focus:outline-none"
                 >
                   <div className="flex h-36 w-full items-end justify-center gap-0.5">
@@ -348,11 +349,11 @@ export function ProgressionView({
       {/* Section: Interactive Study Agenda & Monthly Calendar */}
       <section
         aria-label="Agenda d'apprentissage"
-        className="rounded-2xl border border-indigo-100 bg-white p-6 dark:border-slate-800 dark:bg-[#11182E]"
+        className="lexis-surface rounded-2xl border p-6"
       >
         <div className="mb-6 flex flex-col justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2.5">
-            <Calendar className="h-5 w-5 text-blue-600 dark:text-violet-400" />
+            <Calendar className="lexis-accent-text h-5 w-5" />
             <div>
               <h2 className="font-display text-2xl font-semibold text-slate-900 dark:text-white">
                 Agenda & Calendrier d’étude
@@ -419,9 +420,9 @@ export function ProgressionView({
                     onClick={() => setSelectedDate(cell.iso!)}
                     className={`flex h-12 flex-col items-center justify-center rounded-xl border text-xs font-medium transition-colors ${
                       isSelected
-                        ? 'border-violet-600 bg-gradient-to-br from-blue-600 to-violet-600 text-white'
+                        ? 'lexis-gradient-br lexis-accent-border text-white'
                         : hasXp
-                        ? 'border-blue-200 bg-blue-50/70 text-blue-900 hover:bg-blue-100/70 dark:border-blue-800/70 dark:bg-blue-950/40 dark:text-blue-200'
+                        ? 'lexis-subtle-bg lexis-accent-text border-transparent hover:opacity-90'
                         : 'border-slate-200/80 bg-slate-50/50 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-300 dark:hover:bg-slate-800'
                     }`}
                   >
@@ -540,7 +541,7 @@ export function ProgressionView({
               <button
                 type="submit"
                 disabled={!newTaskTitle.trim()}
-                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 px-4 py-2 text-xs font-semibold text-white hover:from-blue-700 hover:to-violet-700 disabled:opacity-50"
+                className="lexis-gradient inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Ajouter à l’agenda</span>
@@ -571,8 +572,8 @@ export function ProgressionView({
                 key={badge.id}
                 className={`rounded-2xl border p-5 transition-colors ${
                   unlocked
-                    ? 'border-violet-300 bg-violet-50/40 dark:border-violet-700/60 dark:bg-violet-950/20'
-                    : 'border-indigo-100 bg-white dark:border-slate-800 dark:bg-[#11182E]'
+                    ? 'lexis-subtle-bg lexis-accent-border'
+                    : 'lexis-surface'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -580,7 +581,7 @@ export function ProgressionView({
                     <div
                       className={`flex h-10 w-10 items-center justify-center rounded-xl ${
                         unlocked
-                          ? 'bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300'
+                          ? 'lexis-gradient-br text-white'
                           : 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
                       }`}
                     >
@@ -648,7 +649,7 @@ export function ProgressionView({
                 onClick={() => setModuleFilter(tab.id)}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                   moduleFilter === tab.id
-                    ? 'bg-white text-slate-900 shadow-xs dark:bg-[#11182E] dark:text-white'
+                    ? 'lexis-surface text-slate-900 shadow-xs dark:text-white'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                 }`}
               >
@@ -658,7 +659,7 @@ export function ProgressionView({
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border border-indigo-100 bg-white dark:border-slate-800 dark:bg-[#11182E]">
+        <div className="lexis-surface overflow-x-auto rounded-2xl border">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
@@ -735,7 +736,7 @@ export function ProgressionView({
         <h2 className="font-display mb-4 text-2xl font-semibold text-slate-900 dark:text-white">
           Tableau des rangs et paliers XP
         </h2>
-        <div className="overflow-x-auto rounded-2xl border border-indigo-100 bg-white dark:border-slate-800 dark:bg-[#11182E]">
+        <div className="lexis-surface overflow-x-auto rounded-2xl border">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
@@ -751,7 +752,7 @@ export function ProgressionView({
                 return (
                   <tr
                     key={lvl.title}
-                    className={isCurrent ? 'bg-indigo-50/70 dark:bg-indigo-950/30' : ''}
+                    className={isCurrent ? 'lexis-subtle-bg' : ''}
                   >
                     <td className="px-5 py-3 font-medium text-slate-900 dark:text-white">
                       {lvl.title}
@@ -761,7 +762,7 @@ export function ProgressionView({
                     </td>
                     <td className="px-5 py-3 text-xs font-semibold">
                       {isCurrent ? (
-                        <span className="text-blue-700 dark:text-violet-300">Rang actuel</span>
+                        <span className="lexis-accent-text">Rang actuel</span>
                       ) : reached ? (
                         <span className="text-emerald-700 dark:text-emerald-300">Atteint</span>
                       ) : (
@@ -786,7 +787,7 @@ export function ProgressionView({
             {progress.customWords.map((w) => (
               <div
                 key={w.id}
-                className="rounded-xl border border-indigo-100 bg-white p-4 dark:border-slate-800 dark:bg-[#11182E]"
+                className="lexis-surface rounded-xl border p-4"
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-white">

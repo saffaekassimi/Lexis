@@ -42,15 +42,15 @@ const THEME_VARIANTS: Array<{
   },
   {
     id: 'ocean',
-    name: 'Océan & Indigo',
-    description: 'Bleu azur et indigo électrique',
-    swatchClass: 'from-sky-500 to-indigo-600',
+    name: 'Océan & Sarcelle',
+    description: 'Bleu azur et turquoise éclatant',
+    swatchClass: 'from-sky-500 to-teal-500',
   },
   {
     id: 'royal',
     name: 'Nuit Royale',
-    description: 'Violet intense et bleu minuit',
-    swatchClass: 'from-indigo-600 to-purple-600',
+    description: 'Violet intense et pourpre magenta',
+    swatchClass: 'from-violet-700 to-fuchsia-600',
   },
 ];
 
@@ -89,10 +89,10 @@ export function SettingsModal({
       aria-modal="true"
       aria-labelledby="settings-modal-title"
     >
-      <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-indigo-100 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-[#11182E] sm:p-8">
+      <div className="lexis-surface relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border p-6 shadow-2xl sm:p-8">
         <div className="mb-6 flex items-center justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-violet-600 text-white">
+            <div className="lexis-gradient-br flex h-10 w-10 items-center justify-center rounded-xl text-white">
               <SlidersHorizontal className="h-5 w-5" />
             </div>
             <div>
@@ -297,19 +297,25 @@ export function SettingsModal({
                   <button
                     key={variant.id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => onChangeThemeVariant(variant.id)}
                     className={`rounded-xl border p-3.5 text-left transition-colors ${
                       active
-                        ? 'border-blue-600 bg-indigo-50/70 dark:border-violet-400 dark:bg-violet-950/35'
+                        ? 'lexis-accent-border lexis-subtle-bg ring-2 ring-blue-500/30 dark:ring-violet-400/30'
                         : 'border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50'
                     }`}
                   >
                     <div
                       className={`mb-2 h-3 w-full rounded-full bg-gradient-to-r ${variant.swatchClass}`}
                     />
-                    <p className="text-xs font-semibold text-slate-900 dark:text-white">
-                      {variant.name}
-                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                        {variant.name}
+                      </p>
+                      {active && (
+                        <span className="lexis-accent-text text-[10px] font-bold">Actif</span>
+                      )}
+                    </div>
                     <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                       {variant.description}
                     </p>

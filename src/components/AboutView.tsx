@@ -5,7 +5,7 @@ export function AboutView() {
   return (
     <div className="space-y-10">
       <header className="border-b border-slate-200 pb-6 dark:border-slate-800">
-        <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">
+        <p className="lexis-accent-text text-xs font-semibold">
           À propos de la plateforme
         </p>
         <h1 className="font-display mt-1 text-3xl font-semibold text-slate-900 dark:text-white">
@@ -19,14 +19,14 @@ export function AboutView() {
       </header>
 
       {/* Creator / Realisateur Spotlight */}
-      <section className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-blue-50/80 to-violet-50/80 p-6 dark:border-indigo-900/70 dark:from-[#111936] dark:to-[#191538] sm:p-8">
+      <section className="lexis-surface lexis-subtle-bg rounded-2xl border p-6 sm:p-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-violet-600 text-white shrink-0">
+            <div className="lexis-gradient-br flex h-12 w-12 items-center justify-center rounded-xl text-white shrink-0">
               <UserCheck className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-xs font-semibold text-blue-700 dark:text-violet-300">
+              <p className="lexis-accent-text text-xs font-semibold">
                 Conception & Réalisation
               </p>
               <h2 className="font-display mt-0.5 text-2xl font-semibold text-slate-900 dark:text-white">
@@ -43,32 +43,32 @@ export function AboutView() {
       </section>
 
       <section className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        <article className="rounded-2xl border border-indigo-100 bg-white p-6 dark:border-slate-800 dark:bg-[#11182E]">
-          <BookOpen className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+        <article className="lexis-surface rounded-2xl border p-6">
+          <BookOpen className="lexis-accent-text h-6 w-6" />
           <h2 className="font-display mt-4 text-xl font-semibold text-slate-900 dark:text-white">
             01. 26 Modules de A à Z
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Chaque lettre de l’alphabet forme un module thématique de plus de 30 mots (
-            {ALL_WORDS.length} fiches au total) avec mot vedette, classe grammaticale, phonétique
-            IPA, définition précise, exemple et traduction arabe vocalisée.
+            Les 26 lettres totalisent {ALL_WORDS.length.toLocaleString('fr-FR')} mots répartis selon
+            la richesse réelle du dictionnaire (de 35 à 460 mots par module) avec phonétique IPA,
+            définition, exemple et traduction arabe.
           </p>
         </article>
 
-        <article className="rounded-2xl border border-indigo-100 bg-white p-6 dark:border-slate-800 dark:bg-[#11182E]">
+        <article className="lexis-surface rounded-2xl border p-6">
           <Heart className="h-6 w-6 text-rose-500" />
           <h2 className="font-display mt-4 text-xl font-semibold text-slate-900 dark:text-white">
-            02. Quiz à 3 cœurs, Étoiles & Feux d’artifice
+            02. Quiz à 4 formats & 3 cœurs
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Le quiz teste chaque mot du module pour sa traduction en français. Vous disposez de 3
-            cœurs de vie : ne dépassez pas 3 fautes pour obtenir votre étoile, débloquer la lettre
-            suivante et déclencher un feu d’artifice.
+            Chaque quiz propose 4 types de questions à choix multiple (3 choix) : arabe vers
+            français (même lettre), français vers arabe, français vers définition et définition vers
+            français, avec 3 cœurs et feux d’artifice.
           </p>
         </article>
 
-        <article className="rounded-2xl border border-indigo-100 bg-white p-6 dark:border-slate-800 dark:bg-[#11182E]">
-          <MessageSquare className="h-6 w-6 text-violet-600 dark:text-violet-400" />
+        <article className="lexis-surface rounded-2xl border p-6">
+          <MessageSquare className="lexis-accent-text h-6 w-6" />
           <h2 className="font-display mt-4 text-xl font-semibold text-slate-900 dark:text-white">
             03. Tuteur IA mot par mot
           </h2>
@@ -79,8 +79,8 @@ export function AboutView() {
           </p>
         </article>
 
-        <article className="rounded-2xl border border-indigo-100 bg-white p-6 dark:border-slate-800 dark:bg-[#11182E]">
-          <Award className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+        <article className="lexis-surface rounded-2xl border p-6">
+          <Award className="lexis-accent-text h-6 w-6" />
           <h2 className="font-display mt-4 text-xl font-semibold text-slate-900 dark:text-white">
             04. Graphiques, Tableaux & Agenda
           </h2>
@@ -90,19 +90,19 @@ export function AboutView() {
           </p>
         </article>
 
-        <article className="rounded-2xl border border-indigo-100 bg-white p-6 dark:border-slate-800 dark:bg-[#11182E]">
-          <Volume2 className="h-6 w-6 text-violet-600 dark:text-violet-400" />
+        <article className="lexis-surface rounded-2xl border p-6">
+          <Volume2 className="lexis-accent-text h-6 w-6" />
           <h2 className="font-display mt-4 text-xl font-semibold text-slate-900 dark:text-white">
             05. Audio amplifié & Paramètres
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Réglez le volume, l’amplification sonore jusqu’à 300 %, la vitesse de voix, les thèmes
-            visuels, l’accès libre A–Z et le changement d’utilisateur directement dans les Paramètres.
+            Réglez le volume, l’amplification sonore jusqu’à 300 %, la vitesse de voix, les 3
+            thèmes visuels, l’accès libre A–Z et le changement d’utilisateur dans les Paramètres.
           </p>
         </article>
 
-        <article className="rounded-2xl border border-indigo-100 bg-white p-6 dark:border-slate-800 dark:bg-[#11182E]">
-          <Sparkles className="h-6 w-6 text-blue-600 dark:text-violet-400" />
+        <article className="lexis-surface rounded-2xl border p-6">
+          <Sparkles className="lexis-accent-text h-6 w-6" />
           <h2 className="font-display mt-4 text-xl font-semibold text-slate-900 dark:text-white">
             06. Classement mondial & Dictionnaire ouvert
           </h2>
@@ -113,25 +113,25 @@ export function AboutView() {
         </article>
       </section>
 
-      <section className="rounded-2xl border border-indigo-100 bg-white p-6 dark:border-slate-800 dark:bg-[#11182E]">
+      <section className="lexis-surface rounded-2xl border p-6">
         <h2 className="font-display text-xl font-semibold text-slate-900 dark:text-white">
           Barème des points d’expérience (XP)
         </h2>
         <div className="mt-4 grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 dark:border-slate-800 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <p className="font-mono text-lg font-semibold text-blue-700 tabular-nums dark:text-blue-400">
+            <p className="lexis-accent-text font-mono text-lg font-semibold tabular-nums">
               +15 XP
             </p>
             <p className="text-xs text-slate-600 dark:text-slate-300">Par nouveau mot maîtrisé</p>
           </div>
           <div>
-            <p className="font-mono text-lg font-semibold text-blue-700 tabular-nums dark:text-blue-400">
+            <p className="lexis-accent-text font-mono text-lg font-semibold tabular-nums">
               +25 XP
             </p>
             <p className="text-xs text-slate-600 dark:text-slate-300">Par bonne réponse au quiz</p>
           </div>
           <div>
-            <p className="font-mono text-lg font-semibold text-violet-700 tabular-nums dark:text-violet-300">
+            <p className="lexis-accent-text font-mono text-lg font-semibold tabular-nums">
               +150 XP + ★
             </p>
             <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -139,7 +139,7 @@ export function AboutView() {
             </p>
           </div>
           <div>
-            <p className="font-mono text-lg font-semibold text-blue-700 tabular-nums dark:text-blue-400">
+            <p className="lexis-accent-text font-mono text-lg font-semibold tabular-nums">
               +20 XP
             </p>
             <p className="text-xs text-slate-600 dark:text-slate-300">

@@ -130,7 +130,7 @@ export function LeaderboardView({
     <div className="space-y-8">
       <header className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 dark:border-slate-800 sm:flex-row sm:items-end">
         <div>
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-violet-700 dark:text-violet-300">
+          <p className="lexis-accent-text flex items-center gap-1.5 text-xs font-semibold">
             <Globe className="h-3.5 w-3.5" />
             <span>
               Classement mondial Lexis · {humanCount} joueur{humanCount > 1 ? 's' : ''} et{' '}
@@ -150,7 +150,7 @@ export function LeaderboardView({
           <button
             type="button"
             onClick={onSwitchUser}
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-indigo-200 px-4 py-2 text-sm font-medium text-indigo-700 transition-colors hover:bg-indigo-50 whitespace-nowrap shrink-0 dark:border-slate-700 dark:text-violet-300 dark:hover:bg-slate-800"
+            className="lexis-surface lexis-accent-text inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-opacity hover:opacity-85 whitespace-nowrap shrink-0"
           >
             <UserPlus className="h-4 w-4" />
             <span>Changer d’utilisateur</span>
@@ -160,7 +160,7 @@ export function LeaderboardView({
             type="button"
             onClick={fetchBoard}
             disabled={loading}
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 whitespace-nowrap shrink-0 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="lexis-surface inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium text-slate-700 transition-opacity hover:opacity-85 whitespace-nowrap shrink-0 dark:text-slate-200"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             <span>Actualiser</span>
@@ -170,13 +170,13 @@ export function LeaderboardView({
 
       {/* Challenge Target Callout */}
       {myRank > 0 && (
-        <section className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-blue-50/80 to-violet-50/80 p-5 dark:border-indigo-900/60 dark:from-[#111936] dark:to-[#191538]">
+        <section className="lexis-surface lexis-subtle-bg rounded-2xl border p-5">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex items-start gap-3">
               {myRank === 1 ? (
                 <Trophy className="mt-0.5 h-5 w-5 text-amber-500 shrink-0" />
               ) : (
-                <Target className="mt-0.5 h-5 w-5 text-blue-600 dark:text-violet-400 shrink-0" />
+                <Target className="lexis-accent-text mt-0.5 h-5 w-5 shrink-0" />
               )}
               <div>
                 <p className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -191,7 +191,7 @@ export function LeaderboardView({
                 </p>
               </div>
             </div>
-            <span className="font-mono text-sm font-semibold text-blue-700 tabular-nums whitespace-nowrap dark:text-violet-300">
+            <span className="lexis-accent-text font-mono text-sm font-semibold tabular-nums whitespace-nowrap">
               Rang #{myRank} / {entries.length}
             </span>
           </div>
@@ -199,7 +199,7 @@ export function LeaderboardView({
       )}
 
       {/* Profile Sync Card */}
-      <section className="rounded-2xl border border-indigo-100 bg-white p-6 dark:border-slate-800 dark:bg-[#11182E]">
+      <section className="lexis-surface rounded-2xl border p-6">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-5">
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -237,7 +237,7 @@ export function LeaderboardView({
             <button
               type="submit"
               disabled={saving || nameInput.trim().length < 2}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:from-blue-700 hover:to-violet-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="lexis-gradient inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               <Save className="h-4 w-4" />
               <span>{saving ? 'Mise à jour...' : 'Mettre à jour mon nom'}</span>
@@ -264,7 +264,7 @@ export function LeaderboardView({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Rechercher un joueur, un robot ou un pays..."
-            className="min-h-11 w-full rounded-xl border border-indigo-100 bg-white pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-800 dark:bg-[#11182E] dark:text-white dark:focus:border-violet-400"
+            className="lexis-surface min-h-11 w-full rounded-xl border pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:text-white dark:focus:border-violet-400"
           />
         </div>
 
@@ -282,7 +282,7 @@ export function LeaderboardView({
               onClick={() => setTypeFilter(tab.id)}
               className={`rounded-md px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
                 typeFilter === tab.id
-                  ? 'bg-white text-slate-900 shadow-xs dark:bg-[#11182E] dark:text-white'
+                  ? 'lexis-surface text-slate-900 shadow-xs dark:text-white'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
               }`}
             >
@@ -293,7 +293,7 @@ export function LeaderboardView({
       </div>
 
       {/* Rankings Table */}
-      <section className="overflow-x-auto rounded-2xl border border-indigo-100 bg-white dark:border-slate-800 dark:bg-[#11182E]">
+      <section className="lexis-surface overflow-x-auto rounded-2xl border">
         {loading && entries.length === 0 ? (
           <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
             Chargement du classement mondial...
@@ -328,8 +328,8 @@ export function LeaderboardView({
                     key={entry.id}
                     className={
                       isMe
-                        ? 'bg-indigo-50/80 dark:bg-indigo-950/35'
-                        : 'hover:bg-indigo-50/40 dark:hover:bg-slate-800/40'
+                        ? 'lexis-subtle-bg'
+                        : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
                     }
                   >
                     <td className="px-5 py-3.5 font-mono text-sm font-semibold text-slate-900 tabular-nums dark:text-white">
@@ -339,13 +339,13 @@ export function LeaderboardView({
                       <span className="inline-flex items-center gap-2">
                         {entry.isBot && (
                           <Bot
-                            className="h-4 w-4 text-violet-600 dark:text-violet-400 shrink-0"
+                            className="lexis-accent-text h-4 w-4 shrink-0"
                             aria-label="Robot"
                           />
                         )}
                         <span>{entry.name}</span>
                         {isMe && (
-                          <span className="text-xs font-semibold text-blue-700 dark:text-violet-300">
+                          <span className="lexis-accent-text text-xs font-semibold">
                             (Vous)
                           </span>
                         )}
@@ -371,7 +371,7 @@ export function LeaderboardView({
                     <td className="px-5 py-3.5 text-right font-mono text-xs text-slate-700 tabular-nums dark:text-slate-300">
                       {entry.badgesCount}
                     </td>
-                    <td className="px-5 py-3.5 text-right font-mono text-sm font-semibold text-blue-700 tabular-nums dark:text-violet-300">
+                    <td className="lexis-accent-text px-5 py-3.5 text-right font-mono text-sm font-semibold tabular-nums">
                       {entry.xp.toLocaleString('fr-FR')}
                     </td>
                   </tr>
