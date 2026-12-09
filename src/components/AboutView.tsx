@@ -1,4 +1,5 @@
 import { Award, BookOpen, Heart, MessageSquare, Sparkles, UserCheck, Volume2 } from 'lucide-react';
+import { ALL_WORDS } from '../data/dictionary';
 
 export function AboutView() {
   return (
@@ -48,9 +49,9 @@ export function AboutView() {
             01. 26 Modules de A à Z
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Chaque lettre de l’alphabet forme un module thématique composé de fiches illustrées :
-            mot vedette, classe grammaticale, transcription phonétique IPA, définition précise,
-            phrase d’exemple et traduction arabe avec voyelles et translittération.
+            Chaque lettre de l’alphabet forme un module thématique de plus de 30 mots (
+            {ALL_WORDS.length} fiches au total) avec mot vedette, classe grammaticale, phonétique
+            IPA, définition précise, exemple et traduction arabe vocalisée.
           </p>
         </article>
 

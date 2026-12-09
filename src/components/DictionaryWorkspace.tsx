@@ -9,7 +9,7 @@ import {
   Star,
   Volume2,
 } from 'lucide-react';
-import { ALPHABET_MODULES } from '../data/dictionary';
+import { ALPHABET_MODULES, ALL_WORDS } from '../data/dictionary';
 import { countCompletedModules, countStars, getScholarLevel } from '../data/badges';
 import type { DictionaryWord, UserProgress } from '../types';
 import { isSpeechSupported, speakText } from '../utils/speech';
@@ -52,6 +52,8 @@ export function DictionaryWorkspace({
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookupResult, setLookupResult] = useState<DictionaryWord | null>(null);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
+  const [moduleFilter, setModuleFilter] = useState<'all' | 'unlearned' | 'learned'>('all');
+  const [moduleSearch, setModuleSearch] = useState('');
 
   const activeModule =
     ALPHABET_MODULES.find((m) => m.letter === selectedLetter) || ALPHABET_MODULES[0];
@@ -135,6 +137,35 @@ export function DictionaryWorkspace({
   const learnedInModule = activeModule.words.filter((w) =>
     progress.learnedWordIds.includes(w.id),
   ).length;
+  const unlearnedInModule = activeModule.words.length - learnedInModule;
+
+  const normalizedSearch = moduleSearch
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  const visibleWords = activeModule.words.filter((w) => {
+    const isLearned = progress.learnedWordIds.includes(w.id);
+    if (moduleFilter === 'learned' && !isLearned) return false;
+    if (moduleFilter === 'unlearned' && isLearned) return false;
+    if (!normalizedSearch) return true;
+    const normWord = w.word
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    const normDef = w.definition
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    const normTranslit = w.arabicTransliteration.toLowerCase();
+    return (
+      normWord.includes(normalizedSearch) ||
+      normDef.includes(normalizedSearch) ||
+      normTranslit.includes(normalizedSearch) ||
+      w.arabic.includes(moduleSearch.trim())
+    );
+  });
 
   return (
     <div className="space-y-10">
@@ -216,7 +247,7 @@ export function DictionaryWorkspace({
             {progress.learnedWordIds.length}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            130 mots de base + recherches
+            {ALL_WORDS.length} mots de base + recherches
           </p>
         </div>
 
@@ -465,11 +496,66 @@ export function DictionaryWorkspace({
             }}
           />
         ) : (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {activeModule.words.map((word) => {
-              const isLearned = progress.learnedWordIds.includes(word.id);
-              const frAudioKey = `${word.id}-fr`;
-              const arAudioKey = `${word.id}-ar`;
+          <div className="space-y-5">
+            <div className="flex flex-col gap-3 rounded-xl border border-indigo-100 bg-white p-3.5 dark:border-slate-800 dark:bg-[#11182E] sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative flex-1 sm:max-w-xs">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-indigo-400" />
+                <input
+                  type="text"
+                  value={moduleSearch}
+                  onChange={(e) => setModuleSearch(e.target.value)}
+                  aria-label={`Filtrer les mots du module ${activeModule.letter}`}
+                  placeholder={`Filtrer dans le module ${activeModule.letter}...`}
+                  className="min-h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-violet-400"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    { id: 'all', label: `Tous (${activeModule.words.length})` },
+                    { id: 'unlearned', label: `À apprendre (${unlearnedInModule})` },
+                    { id: 'learned', label: `Maîtrisés (${learnedInModule})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setModuleFilter(tab.id)}
+                    className={`min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      moduleFilter === tab.id
+                        ? 'bg-gradient-to-r from-blue-600 to-violet-600 text-white'
+                        : 'border border-indigo-100 bg-slate-50 text-slate-600 hover:bg-indigo-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {visibleWords.length === 0 ? (
+              <div className="rounded-2xl border border-indigo-100 bg-white p-8 text-center dark:border-slate-800 dark:bg-[#11182E]">
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  Aucun mot ne correspond à votre filtre dans le module {activeModule.letter}.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModuleFilter('all');
+                    setModuleSearch('');
+                  }}
+                  className="mt-3 inline-flex min-h-9 items-center rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                >
+                  Réinitialiser les filtres
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {visibleWords.map((word) => {
+                  const isLearned = progress.learnedWordIds.includes(word.id);
+                  const frAudioKey = `${word.id}-fr`;
+                  const arAudioKey = `${word.id}-ar`;
 
               return (
                 <article
@@ -581,6 +667,8 @@ export function DictionaryWorkspace({
                 </article>
               );
             })}
+              </div>
+            )}
           </div>
         )}
       </section>

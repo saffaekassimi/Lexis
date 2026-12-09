@@ -185,7 +185,7 @@ function buildDynamicBotEntries(): LeaderboardEntry[] {
   return COMPETITOR_BOTS.map((bot) => {
     const xp = Math.min(bot.maxXp, Math.round(bot.baseXp + elapsedHours * bot.xpPerHour));
     const modulesCompleted = Math.min(26, Math.floor(xp / 290));
-    const wordsLearned = Math.min(130, Math.max(modulesCompleted * 5, Math.floor(xp / 45)));
+    const wordsLearned = Math.min(832, Math.max(modulesCompleted * 32, Math.floor(xp / 18)));
     const badgesCount = Math.min(
       10,
       (modulesCompleted >= 1 ? 1 : 0) +
