@@ -8,7 +8,30 @@ const DATA_DIR = process.env.VERCEL
   ? '/tmp/lexis-data'
   : path.resolve(process.cwd(), 'data');
 const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
+const PROFILES_FILE = path.join(DATA_DIR, 'profiles.json');
 const BOT_EPOCH_FILE = path.join(DATA_DIR, 'bots-epoch.json');
+
+function readProfiles(): Record<string, unknown> {
+  try {
+    if (!fs.existsSync(PROFILES_FILE)) {
+      return {};
+    }
+    const raw = fs.readFileSync(PROFILES_FILE, 'utf-8');
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeProfiles(profiles: Record<string, unknown>): void {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  const tmpFile = `${PROFILES_FILE}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(profiles, null, 2), 'utf-8');
+  fs.renameSync(tmpFile, PROFILES_FILE);
+}
 
 interface LeaderboardEntry {
   id: string;
@@ -1003,6 +1026,44 @@ Ne saute aucun mot du prompt dans wordByWordAnalysis.`;
       const message =
         error instanceof Error ? error.message : 'Erreur lors de la sauvegarde du classement.';
       res.status(500).json({ error: message });
+    }
+  });
+
+  app.post('/api/profile/lookup', (req, res) => {
+    try {
+      const { name } = req.body as { name?: string };
+      if (!name || typeof name !== 'string' || !name.trim()) {
+        res.status(400).json({ found: false });
+        return;
+      }
+      const key = name.trim().toLowerCase();
+      const profiles = readProfiles();
+      const profile = profiles[key];
+      if (profile) {
+        res.json({ found: true, progress: profile });
+      } else {
+        res.json({ found: false });
+      }
+    } catch {
+      res.status(500).json({ found: false });
+    }
+  });
+
+  app.post('/api/profile/sync', (req, res) => {
+    try {
+      const progress = req.body as { playerName?: string };
+      const name = typeof progress?.playerName === 'string' ? progress.playerName.trim() : '';
+      if (!name || name.length < 2) {
+        res.status(400).json({ error: 'Nom d’utilisateur invalide.' });
+        return;
+      }
+      const key = name.toLowerCase();
+      const profiles = readProfiles();
+      profiles[key] = progress;
+      writeProfiles(profiles);
+      res.json({ ok: true });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Erreur de sauvegarde profil.' });
     }
   });
 

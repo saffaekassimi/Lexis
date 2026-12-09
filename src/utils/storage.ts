@@ -281,6 +281,7 @@ export function saveAudioSettings(settings: AudioSettings): void {
 export async function syncLeaderboard(progress: UserProgress): Promise<LeaderboardEntry[] | null> {
   try {
     const level = getScholarLevel(progress.xp);
+    void syncCloudProfile(progress);
     const response = await fetch('/api/leaderboard', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -301,5 +302,36 @@ export async function syncLeaderboard(progress: UserProgress): Promise<Leaderboa
     return Array.isArray(data.entries) ? data.entries : null;
   } catch {
     return null;
+  }
+}
+
+export async function lookupCloudProfile(name: string): Promise<UserProgress | null> {
+  try {
+    const res = await fetch('/api/profile/lookup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { found?: boolean; progress?: UserProgress };
+    if (data.found && data.progress && typeof data.progress === 'object') {
+      return data.progress;
+    }
+  } catch {
+    // Ignore
+  }
+  return null;
+}
+
+export async function syncCloudProfile(progress: UserProgress): Promise<void> {
+  try {
+    if (!progress.playerName || progress.playerName.trim().length < 2) return;
+    await fetch('/api/profile/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(progress),
+    });
+  } catch {
+    // Ignore
   }
 }

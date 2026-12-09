@@ -10,6 +10,7 @@ import {
   loadProgress,
   loadTheme,
   loadThemeVariant,
+  lookupCloudProfile,
   saveAudioSettings,
   saveProgress,
   saveTheme,
@@ -115,12 +116,20 @@ export default function App() {
   };
 
   const handleCompleteOnboarding = async (username: string, country: string) => {
-    const updated: UserProgress = {
-      ...progress,
-      playerName: username,
-      country: country || 'Monde',
-      hasSetUsername: true,
-    };
+    const cloudProfile = await lookupCloudProfile(username);
+    const updated: UserProgress = cloudProfile
+      ? {
+          ...cloudProfile,
+          playerName: username,
+          country: country || cloudProfile.country || 'Monde',
+          hasSetUsername: true,
+        }
+      : {
+          ...progress,
+          playerName: username,
+          country: country || 'Monde',
+          hasSetUsername: true,
+        };
     saveProgress(updated);
     setProgress(updated);
     await syncLeaderboard(updated);
