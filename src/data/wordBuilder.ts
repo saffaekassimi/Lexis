@@ -35,18 +35,24 @@ export function buildWordsForLetter(letter: string, tuples: WordTuple[]): Dictio
       arabicTransliteration,
       visualTheme,
       motif,
-    ]) => ({
-      id: `${lower}-${slugify(word)}`,
-      letter: upper,
-      word,
-      partOfSpeech,
-      phonetic,
-      definition,
-      example,
-      arabic,
-      arabicTransliteration,
-      visualTheme,
-      motif,
-    }),
+    ]) => {
+      const len = word.length;
+      const difficulty: 'facile' | 'moyen' | 'difficile' | 'expert' =
+        len <= 5 ? 'facile' : len <= 8 ? 'moyen' : len <= 11 ? 'difficile' : 'expert';
+      return {
+        id: `${lower}-${slugify(word)}`,
+        letter: upper,
+        word,
+        partOfSpeech,
+        phonetic,
+        definition,
+        example,
+        arabic,
+        arabicTransliteration,
+        visualTheme,
+        motif,
+        difficulty,
+      };
+    },
   );
 }

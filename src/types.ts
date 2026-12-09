@@ -49,6 +49,7 @@ export interface DictionaryWord {
   visualTheme: VisualTheme;
   motif: string;
   imageUrl?: string;
+  difficulty?: 'facile' | 'moyen' | 'difficile' | 'expert';
 }
 
 export interface AlphabetModule {

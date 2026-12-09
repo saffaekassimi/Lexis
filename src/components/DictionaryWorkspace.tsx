@@ -57,12 +57,13 @@ export function DictionaryWorkspace({
   const [lookupResult, setLookupResult] = useState<DictionaryWord | null>(null);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const [moduleFilter, setModuleFilter] = useState<'all' | 'unlearned' | 'learned'>('all');
+  const [difficultyFilter, setDifficultyFilter] = useState<'all' | 'facile' | 'moyen' | 'difficile' | 'expert'>('all');
   const [moduleSearch, setModuleSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedLetter, moduleFilter, moduleSearch]);
+  }, [selectedLetter, moduleFilter, difficultyFilter, moduleSearch]);
 
   const activeModule =
     ALPHABET_MODULES.find((m) => m.letter === selectedLetter) || ALPHABET_MODULES[0];
@@ -158,6 +159,7 @@ export function DictionaryWorkspace({
     const isLearned = progress.learnedWordIds.includes(w.id);
     if (moduleFilter === 'learned' && !isLearned) return false;
     if (moduleFilter === 'unlearned' && isLearned) return false;
+    if (difficultyFilter !== 'all' && (w.difficulty || 'moyen') !== difficultyFilter) return false;
     if (!normalizedSearch) return true;
     const normWord = w.word
       .toLowerCase()
@@ -511,38 +513,67 @@ export function DictionaryWorkspace({
           />
         ) : (
           <div className="space-y-5">
-            <div className="lexis-surface flex flex-col gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative flex-1 sm:max-w-xs">
-                <Search className="lexis-accent-text pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-75" />
-                <input
-                  type="text"
-                  value={moduleSearch}
-                  onChange={(e) => setModuleSearch(e.target.value)}
-                  aria-label={`Filtrer les mots du module ${activeModule.letter}`}
-                  placeholder={`Filtrer dans le module ${activeModule.letter}...`}
-                  className="min-h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-violet-400"
-                />
+            <div className="lexis-surface flex flex-col gap-3 rounded-xl border p-3.5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="relative flex-1 sm:max-w-xs">
+                  <Search className="lexis-accent-text pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-75" />
+                  <input
+                    type="text"
+                    value={moduleSearch}
+                    onChange={(e) => setModuleSearch(e.target.value)}
+                    aria-label={`Filtrer les mots du module ${activeModule.letter}`}
+                    placeholder={`Filtrer dans le module ${activeModule.letter}...`}
+                    className="min-h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-violet-400"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {(
+                    [
+                      { id: 'all', label: `Tous (${activeModule.words.length})` },
+                      { id: 'unlearned', label: `À apprendre (${unlearnedInModule})` },
+                      { id: 'learned', label: `Maîtrisés (${learnedInModule})` },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setModuleFilter(tab.id)}
+                      className={`min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                        moduleFilter === tab.id
+                          ? 'lexis-gradient text-white'
+                          : 'lexis-subtle-bg text-slate-700 hover:opacity-85 dark:text-slate-200'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              {/* Difficulty filter pills */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400 mr-1">Difficulté :</span>
                 {(
                   [
-                    { id: 'all', label: `Tous (${activeModule.words.length})` },
-                    { id: 'unlearned', label: `À apprendre (${unlearnedInModule})` },
-                    { id: 'learned', label: `Maîtrisés (${learnedInModule})` },
+                    { id: 'all', label: 'Toutes' },
+                    { id: 'facile', label: 'Facile (CP-CE1)' },
+                    { id: 'moyen', label: 'Moyen (CE2-CM1)' },
+                    { id: 'difficile', label: 'Difficile (CM2)' },
+                    { id: 'expert', label: 'Expert (6e)' },
                   ] as const
-                ).map((tab) => (
+                ).map((diff) => (
                   <button
-                    key={tab.id}
+                    key={diff.id}
                     type="button"
-                    onClick={() => setModuleFilter(tab.id)}
-                    className={`min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                      moduleFilter === tab.id
+                    onClick={() => setDifficultyFilter(diff.id)}
+                    className={`min-h-8 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      difficultyFilter === diff.id
                         ? 'lexis-gradient text-white'
-                        : 'lexis-subtle-bg text-slate-700 hover:opacity-85 dark:text-slate-200'
+                        : 'lexis-subtle-bg text-slate-600 hover:opacity-85 dark:text-slate-300'
                     }`}
                   >
-                    {tab.label}
+                    {diff.label}
                   </button>
                 ))}
               </div>
@@ -597,9 +628,19 @@ export function DictionaryWorkspace({
                     <div>
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <h3 className="font-display text-2xl font-semibold text-slate-900 dark:text-white">
-                            {word.word}
-                          </h3>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="font-display text-2xl font-semibold text-slate-900 dark:text-white">
+                              {word.word}
+                            </h3>
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${
+                              (word.difficulty || 'moyen') === 'facile' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' :
+                              (word.difficulty || 'moyen') === 'moyen' ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300' :
+                              (word.difficulty || 'moyen') === 'difficile' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' :
+                              'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300'
+                            }`}>
+                              {word.difficulty || 'moyen'}
+                            </span>
+                          </div>
                           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                             {word.partOfSpeech} <span aria-hidden="true">·</span>{' '}
                             <span className="font-mono">{word.phonetic}</span>
