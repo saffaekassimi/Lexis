@@ -123,18 +123,15 @@ function pickGlobalDistractors(
 }
 
 function buildQuizQuestions(module: AlphabetModule, attemptSeed: number): QuizQuestion[] {
-  const totalWords = module.words.length;
-  const questionCount = Math.min(QUESTIONS_PER_QUIZ, totalWords);
-
-  // Pick a spread of words across the module that rotates with attemptSeed
-  const shuffledModuleWords = deterministicShuffle(module.words, attemptSeed * 13 + module.index);
-  const chosenWords = shuffledModuleWords.slice(0, questionCount);
+  const chosenWords = deterministicShuffle(module.words, attemptSeed * 13 + module.index);
+  const totalWords = chosenWords.length;
 
   const kinds: QuestionKind[] = ['ar-to-fr', 'fr-to-ar', 'fr-to-def', 'def-to-fr'];
 
   return chosenWords.map((word, index) => {
     const kind = kinds[index % kinds.length];
     const seed = attemptSeed * 31 + index * 11 + module.index;
+    const qNum = index + 1;
 
     if (kind === 'ar-to-fr') {
       // Type 1: Arabic word -> 3 French words starting with the SAME letter
@@ -155,7 +152,7 @@ function buildQuizQuestions(module: AlphabetModule, attemptSeed: number): QuizQu
         id: `${word.id}-t1-${attemptSeed}`,
         kind,
         word,
-        promptLabel: `Question 1/4 · Mot arabe → 3 mots français en « ${module.letter} »`,
+        promptLabel: `Question ${qNum}/${totalWords} · Mot arabe → 3 mots français en « ${module.letter} »`,
         promptMain: word.arabic,
         promptSub: `Translittération : ${word.arabicTransliteration}`,
         isArabicPrompt: true,
@@ -189,7 +186,7 @@ function buildQuizQuestions(module: AlphabetModule, attemptSeed: number): QuizQu
         id: `${word.id}-t2-${attemptSeed}`,
         kind,
         word,
-        promptLabel: 'Question 2/4 · Mot français → 3 traductions arabes',
+        promptLabel: `Question ${qNum}/${totalWords} · Mot français → 3 traductions arabes`,
         promptMain: word.word,
         promptSub: `${word.partOfSpeech} · ${word.phonetic}`,
         isArabicPrompt: false,
@@ -219,7 +216,7 @@ function buildQuizQuestions(module: AlphabetModule, attemptSeed: number): QuizQu
         id: `${word.id}-t3-${attemptSeed}`,
         kind,
         word,
-        promptLabel: 'Question 3/4 · Mot français → 3 phrases de sens différents',
+        promptLabel: `Question ${qNum}/${totalWords} · Mot français → 3 phrases de sens différents`,
         promptMain: word.word,
         promptSub: `${word.partOfSpeech} · ${word.phonetic}`,
         isArabicPrompt: false,
@@ -250,7 +247,7 @@ function buildQuizQuestions(module: AlphabetModule, attemptSeed: number): QuizQu
       id: `${word.id}-t4-${attemptSeed}`,
       kind,
       word,
-      promptLabel: `Question 4/4 · Définition → 3 mots français en « ${module.letter} »`,
+      promptLabel: `Question ${qNum}/${totalWords} · Définition → 3 mots français en « ${module.letter} »`,
       promptMain: word.definition,
       promptSub: `Classe grammaticale : ${word.partOfSpeech}`,
       isArabicPrompt: false,
