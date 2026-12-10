@@ -1,1 +1,171 @@
-{}
+{
+  "za": {
+    "playerId": "scholar_mxg6lj0q_od0brain",
+    "playerName": "za",
+    "country": "Monde",
+    "hasSetUsername": true,
+    "xp": 115,
+    "learnedWordIds": [],
+    "favoriteWordIds": [],
+    "customWords": [],
+    "wordOverrides": {
+      "a-abri": {
+        "id": "a-abri",
+        "letter": "A",
+        "word": "Acier",
+        "partOfSpeech": "nom masculin",
+        "phonetic": "/a.sje/",
+        "definition": "Alliage de fer et de carbone, auquel on donne, par traitement mécanique ou thermique, des propriétés variées (malléabilité, résistance).",
+        "example": "Acier inoxydable.",
+        "arabic": "فُولاَذ",
+        "arabicTransliteration": "fulaadh",
+        "visualTheme": "science",
+        "motif": "custom",
+        "difficulty": "facile",
+        "examples": [
+          "Acier inoxydable.",
+          "L'acier inoxydable est brillant.",
+          "La porte est en acier."
+        ],
+        "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Kaltbandcoils.jpg/330px-Kaltbandcoils.jpg?utm_source=fr.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+      },
+      "a-aigle": {
+        "id": "a-aigle",
+        "letter": "A",
+        "word": "Aigle",
+        "partOfSpeech": "nom masculin",
+        "phonetic": "/ɛɡl/",
+        "definition": "Femelle de l'aigle.",
+        "example": "Une aigle et ses aiglons.",
+        "arabic": "نسر",
+        "arabicTransliteration": "nasr",
+        "visualTheme": "literature",
+        "motif": "dictionary",
+        "difficulty": "facile",
+        "examples": [
+          "Une aigle et ses aiglons.",
+          "Voici un aigle !",
+          "C'est un aigle !"
+        ]
+      },
+      "a-air": {
+        "id": "a-air",
+        "letter": "A",
+        "word": "Allée",
+        "partOfSpeech": "nom féminin",
+        "phonetic": "/a.le/",
+        "definition": "Chemin bordé d'arbres, de massifs, de verdure.",
+        "example": "Allées et contre-allées.",
+        "arabic": "ممر",
+        "arabicTransliteration": "mamarun",
+        "visualTheme": "travel",
+        "motif": "custom",
+        "difficulty": "facile",
+        "examples": [
+          "Allées et contre-allées.",
+          "Je suis allée.",
+          "Je suis allé."
+        ],
+        "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Allee_Parc_Laurier.JPG/330px-Allee_Parc_Laurier.JPG?utm_source=fr.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+      },
+      "a-allee": {
+        "id": "a-allee",
+        "letter": "A",
+        "word": "Aigle",
+        "partOfSpeech": "nom masculin",
+        "phonetic": "/ɛɡl/",
+        "definition": "Femelle de l'aigle.",
+        "example": "Une aigle et ses aiglons.",
+        "arabic": "نسر",
+        "arabicTransliteration": "nasr",
+        "visualTheme": "literature",
+        "motif": "custom",
+        "difficulty": "facile",
+        "examples": [
+          "Une aigle et ses aiglons.",
+          "Voici un aigle !",
+          "C'est un aigle !"
+        ],
+        "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Aquila_chrysaetos_Flickr.jpg/330px-Aquila_chrysaetos_Flickr.jpg?utm_source=fr.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+      },
+      "a-ambre": {
+        "id": "a-ambre",
+        "letter": "A",
+        "word": "Ancre",
+        "partOfSpeech": "nom féminin",
+        "phonetic": "/ɑ̃kʁ/",
+        "definition": "Pièce d'acier suspendue à une chaîne, que l'on jette au fond de l'eau pour qu'elle s'y fixe et immobilise un navire.",
+        "example": "Tige, verge, organeau d'une ancre.",
+        "arabic": "مِرسَاة",
+        "arabicTransliteration": "mirsa",
+        "visualTheme": "science",
+        "motif": "custom",
+        "difficulty": "facile",
+        "examples": [
+          "Tige, verge, organeau d'une ancre.",
+          "Levez l'ancre !",
+          "Ancre-toi là !"
+        ],
+        "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/L%27Ancre_%C3%A0_Albert_pr%C3%A8s_de_la_future_r%C3%A9sidence_du_th%C3%A9atre_en_octobre_2008_vers_l%27aval.JPG/960px-L%27Ancre_%C3%A0_Albert_pr%C3%A8s_de_la_future_r%C3%A9sidence_du_th%C3%A9atre_en_octobre_2008_vers_l%27aval.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+      },
+      "a-ancre": {
+        "id": "a-ancre",
+        "letter": "A",
+        "word": "Ambre",
+        "partOfSpeech": "nom masculin",
+        "phonetic": "/ɑ̃bʁ/",
+        "definition": "Parfumé à l'ambre gris.",
+        "example": "Un morceau d’ambre attire un petit morceau de papier.",
+        "arabic": "العنبر",
+        "arabicTransliteration": "aleanbar",
+        "visualTheme": "literature",
+        "motif": "custom",
+        "difficulty": "facile",
+        "examples": [
+          "Un morceau d’ambre attire un petit morceau de papier.",
+          "La Alt-Bier est une bière ambre foncée à haute fermentation de Rhénanie.",
+          "Au cours des vacances près de la Mer Baltique, nous avons ramassé de l'ambre."
+        ],
+        "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Ambre_Moustique.jpg/330px-Ambre_Moustique.jpg?utm_source=fr.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+      }
+    },
+    "moduleProgress": {
+      "A": {
+        "completed": false,
+        "starEarned": false,
+        "bestScore": 2,
+        "totalQuestions": 16,
+        "attempts": 2
+      }
+    },
+    "unlockedBadges": [],
+    "aiSessionsCount": 2,
+    "perfectQuizCount": 0,
+    "freeExploreUnlocked": true,
+    "streakDays": 2,
+    "lastActiveDate": "2026-12-10",
+    "dailyActivity": {
+      "2026-12-09": {
+        "date": "2026-12-09",
+        "xpEarned": 10,
+        "wordsLearned": 0,
+        "quizzesCompleted": 1
+      },
+      "2026-12-10": {
+        "date": "2026-12-10",
+        "xpEarned": 0,
+        "wordsLearned": 0,
+        "quizzesCompleted": 0
+      }
+    },
+    "agendaTasks": [
+      {
+        "id": "task_init_1",
+        "date": "2026-12-09",
+        "title": "Découvrir les 5 mots du Module A et passer le quiz",
+        "moduleLetter": "A",
+        "completed": false
+      }
+    ]
+  }
+}

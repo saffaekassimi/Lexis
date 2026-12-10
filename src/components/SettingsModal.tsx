@@ -5,14 +5,17 @@ import {
   Moon,
   Palette,
   SlidersHorizontal,
+  Sparkles,
   Sun,
   Unlock,
   Volume2,
   VolumeX,
   X,
+  Zap,
 } from 'lucide-react';
 import type { AudioSettings, ThemeVariant, UserProgress } from '../types';
 import { speakText } from '../utils/speech';
+import { playClickPop, playVictoryFanfare } from '../utils/funAudio';
 
 interface SettingsModalProps {
   open: boolean;
@@ -26,6 +29,10 @@ interface SettingsModalProps {
   onChangeAudioSettings: (settings: AudioSettings) => void;
   onToggleFreeExplore: () => void;
   onLogout: () => void;
+  onOpenFunZone: () => void;
+  sparklesEnabled: boolean;
+  onToggleSparkles: () => void;
+  onTriggerFireworks: () => void;
 }
 
 const THEME_VARIANTS: Array<{
@@ -37,20 +44,74 @@ const THEME_VARIANTS: Array<{
   {
     id: 'sapphire',
     name: 'Saphir & Améthyste',
-    description: 'Bleu profond et violet lumineux',
+    description: 'Bleu royal et violet éclatant',
     swatchClass: 'from-blue-600 to-violet-600',
   },
   {
     id: 'ocean',
-    name: 'Océan & Sarcelle',
-    description: 'Bleu azur et turquoise éclatant',
+    name: 'Océan & Lagon',
+    description: 'Bleu azur et turquoise des mers',
     swatchClass: 'from-sky-500 to-teal-500',
   },
   {
     id: 'royal',
     name: 'Nuit Royale',
-    description: 'Violet intense et pourpre magenta',
+    description: 'Violet impérial et pourpre magenta',
     swatchClass: 'from-violet-700 to-fuchsia-600',
+  },
+  {
+    id: 'emerald',
+    name: 'Forêt Magique',
+    description: 'Vert émeraude et menthe fraîche',
+    swatchClass: 'from-emerald-600 to-teal-500',
+  },
+  {
+    id: 'sunset',
+    name: 'Coucher de Soleil',
+    description: 'Orange corail et ambre chaleureux',
+    swatchClass: 'from-orange-500 to-amber-500',
+  },
+  {
+    id: 'candy',
+    name: 'Bonbon & Barbe à Papa',
+    description: 'Rose sucré, framboise et dragée',
+    swatchClass: 'from-pink-500 to-purple-400',
+  },
+  {
+    id: 'galaxy',
+    name: 'Cosmos & Nébuleuse',
+    description: 'Indigo interstellaire et violet néon',
+    swatchClass: 'from-indigo-600 to-purple-600',
+  },
+  {
+    id: 'gold',
+    name: 'Trésor Doré',
+    description: 'Or éclatant, miel et lumière',
+    swatchClass: 'from-amber-500 to-yellow-400',
+  },
+  {
+    id: 'volcano',
+    name: 'Rubis Volcanique',
+    description: 'Rouge passion et corail flamboyant',
+    swatchClass: 'from-red-600 to-rose-500',
+  },
+  {
+    id: 'mint',
+    name: 'Menthe Givrée',
+    description: 'Menthe d’eau et pomme verte',
+    swatchClass: 'from-teal-500 to-lime-500',
+  },
+  {
+    id: 'lavender',
+    name: 'Lavande Féerique',
+    description: 'Mauve poétique et bleu pastel',
+    swatchClass: 'from-purple-400 to-indigo-400',
+  },
+  {
+    id: 'cyber',
+    name: 'Néo-Arc-en-Ciel',
+    description: 'Cyan électrique et rose fluo',
+    swatchClass: 'from-cyan-400 via-pink-500 to-amber-400',
   },
 ];
 
@@ -66,6 +127,10 @@ export function SettingsModal({
   onChangeAudioSettings,
   onToggleFreeExplore,
   onLogout,
+  onOpenFunZone,
+  sparklesEnabled,
+  onToggleSparkles,
+  onTriggerFireworks,
 }: SettingsModalProps) {
   const [testingLang, setTestingLang] = useState<'fr-FR' | 'ar-SA' | null>(null);
 
@@ -290,7 +355,7 @@ export function SettingsModal({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
               {THEME_VARIANTS.map((variant) => {
                 const active = themeVariant === variant.id;
                 return (
@@ -298,30 +363,104 @@ export function SettingsModal({
                     key={variant.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => onChangeThemeVariant(variant.id)}
-                    className={`rounded-xl border p-3.5 text-left transition-colors ${
+                    onClick={() => {
+                      playClickPop();
+                      onChangeThemeVariant(variant.id);
+                    }}
+                    className={`rounded-xl border p-3 text-left transition-all ${
                       active
-                        ? 'lexis-accent-border lexis-subtle-bg ring-2 ring-blue-500/30 dark:ring-violet-400/30'
-                        : 'border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50'
+                        ? 'lexis-accent-border lexis-subtle-bg ring-2 ring-blue-500/40 dark:ring-violet-400/40 scale-[1.02]'
+                        : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50'
                     }`}
                   >
                     <div
-                      className={`mb-2 h-3 w-full rounded-full bg-gradient-to-r ${variant.swatchClass}`}
+                      className={`mb-2 h-3.5 w-full rounded-full bg-gradient-to-r shadow-xs ${variant.swatchClass}`}
                     />
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
                         {variant.name}
                       </p>
                       {active && (
-                        <span className="lexis-accent-text text-[10px] font-bold">Actif</span>
+                        <span className="lexis-accent-text text-[10px] font-bold shrink-0">✓</span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1">
                       {variant.description}
                     </p>
                   </button>
                 );
               })}
+            </div>
+          </section>
+
+          {/* Section: Fonctions amusantes & Magie */}
+          <section
+            aria-labelledby="settings-fun-heading"
+            className="space-y-4 border-t border-slate-200 pt-6 dark:border-slate-800"
+          >
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-amber-500 animate-spin" />
+              <h3
+                id="settings-fun-heading"
+                className="text-base font-semibold text-slate-900 dark:text-white"
+              >
+                Fonctions amusantes & Mini-jeux 🎮
+              </h3>
+            </div>
+
+            <div className="rounded-2xl border-2 border-dashed border-amber-300/80 bg-amber-50/50 p-5 dark:border-amber-700/50 dark:bg-amber-950/20">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h4 className="font-display text-base font-bold text-slate-900 dark:text-white">
+                    La Boîte à Malices de Lexis
+                  </h4>
+                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                    Roue du mot surprise, devinette magique, mini-xylophone musical et sons rigolos.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playVictoryFanfare();
+                    onOpenFunZone();
+                  }}
+                  className="lexis-gradient flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-xs font-bold text-white shadow-md transition-transform hover:scale-105 active:scale-95 shrink-0"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span>Ouvrir la Boîte à Malices ! 🎁</span>
+                </button>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 gap-2.5 border-t border-amber-200/60 pt-4 dark:border-amber-800/40 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playVictoryFanfare();
+                    onTriggerFireworks();
+                  }}
+                  className="flex items-center gap-2 rounded-xl border border-amber-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <span>🎆 Lancer des feux d’artifice</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClickPop();
+                    onToggleSparkles();
+                  }}
+                  className={`flex items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                    sparklesEnabled
+                      ? 'border-amber-400 bg-amber-100/70 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                  }`}
+                >
+                  <span>✨ Poussière d'étoiles magique</span>
+                  <span className="font-mono text-[10px] uppercase font-bold">
+                    {sparklesEnabled ? 'Activé' : 'Désactivé'}
+                  </span>
+                </button>
+              </div>
             </div>
           </section>
 

@@ -1,8 +1,30 @@
 import { useEffect, useState } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal, Sparkles } from 'lucide-react';
 import { ALPHABET_MODULES } from './data/dictionary';
 import { SPECIAL_BADGES } from './data/badges';
-import type { AudioSettings, DictionaryWord, ThemeVariant, UserProgress } from './types';
+import type { AudioSettings, DictionaryWord, ThemeVariant, UserProgress, VisualTheme } from './types';
+
+const VALID_VISUAL_THEMES: ReadonlySet<string> = new Set([
+  'nature',
+  'astronomy',
+  'science',
+  'architecture',
+  'art',
+  'ocean',
+  'music',
+  'literature',
+  'travel',
+  'light',
+  'food',
+  'emotion',
+]);
+
+function resolveVisualTheme(category: unknown, fallback: VisualTheme = 'literature'): VisualTheme {
+  if (typeof category === 'string' && VALID_VISUAL_THEMES.has(category)) {
+    return category as VisualTheme;
+  }
+  return fallback;
+}
 import {
   createInitialProgress,
   evaluateBadges,
@@ -19,10 +41,12 @@ import {
   withDailyActivityDelta,
 } from './utils/storage';
 import { setActiveAudioSettings } from './utils/speech';
+import { playClickPop } from './utils/funAudio';
 import { AboutView } from './components/AboutView';
 import { AiTutorView } from './components/AiTutorView';
 import { DictionaryWorkspace } from './components/DictionaryWorkspace';
 import { FireworksCanvas } from './components/FireworksCanvas';
+import { FunZoneModal } from './components/FunZoneModal';
 import { LeaderboardView } from './components/LeaderboardView';
 import { ProgressionView } from './components/ProgressionView';
 import { SettingsModal } from './components/SettingsModal';
@@ -38,18 +62,6 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string }> = [
   { id: 'apropos', label: 'À propos' },
 ];
 
-function getVariantSurfaceClasses(variant: ThemeVariant): string {
-  switch (variant) {
-    case 'ocean':
-      return 'lexis-canvas text-slate-900 dark:text-slate-100';
-    case 'royal':
-      return 'lexis-canvas text-slate-900 dark:text-slate-100';
-    case 'sapphire':
-    default:
-      return 'lexis-canvas text-slate-900 dark:text-slate-100';
-  }
-}
-
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('modules');
   const [selectedLetter, setSelectedLetter] = useState<string>('A');
@@ -58,6 +70,14 @@ export default function App() {
   const [themeVariant, setThemeVariant] = useState<ThemeVariant>(() => loadThemeVariant());
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(() => loadAudioSettings());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [funZoneOpen, setFunZoneOpen] = useState(false);
+  const [sparklesEnabled, setSparklesEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('lexis_sparkles_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [aiFocusWord, setAiFocusWord] = useState<string | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
 
@@ -112,6 +132,38 @@ export default function App() {
         void syncLeaderboard(nextProgress);
       }
       return nextProgress;
+    });
+  };
+
+  const handleAwardXp = (amount: number, reason: string) => {
+    commitProgress((prev) => ({
+      ...prev,
+      xp: prev.xp + amount,
+    }));
+    setToastText(`+${amount} XP : ${reason} !`);
+  };
+
+  const handleToggleSparkles = () => {
+    setSparklesEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('lexis_sparkles_v1', String(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  };
+
+  const handleTriggerFireworks = () => {
+    setCelebration({
+      active: true,
+      moduleLetter: '★',
+      moduleTitle: 'Fête Magique',
+      xpEarned: 25,
+      score: 3,
+      totalQuestions: 3,
+      newlyUnlockedBadgeIds: [],
     });
   };
 
@@ -171,6 +223,25 @@ export default function App() {
     }
   };
 
+  const handleToggleFavoriteWord = (word: DictionaryWord) => {
+    const isFav = (progress.favoriteWordIds || []).includes(word.id);
+    commitProgress((prev) => {
+      const currentFavs = prev.favoriteWordIds || [];
+      const nextFavs = currentFavs.includes(word.id)
+        ? currentFavs.filter((id) => id !== word.id)
+        : [...currentFavs, word.id];
+      return {
+        ...prev,
+        favoriteWordIds: nextFavs,
+      };
+    });
+    setToastText(
+      isFav
+        ? `« ${word.word} » retiré des favoris.`
+        : `« ${word.word} » ajouté aux favoris ★`
+    );
+  };
+
   const handleAddCustomWord = (word: DictionaryWord) => {
     const alreadySaved = progress.customWords.some((w) => w.id === word.id);
     commitProgress((prev) => {
@@ -185,6 +256,114 @@ export default function App() {
         ? `« ${word.word} » est déjà dans votre dictionnaire.`
         : `« ${word.word} » enregistré dans votre dictionnaire.`,
     );
+  };
+
+  const handleUpdateWord = async (originalWord: DictionaryWord, newQuery: string) => {
+    if (!newQuery.trim()) return;
+    const response = await fetch('/api/dictionary/lookup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: newQuery.trim() }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      const msg = data.error || 'Erreur lors de la mise à jour du mot.';
+      setToastText(msg);
+      throw new Error(msg);
+    }
+    const examples = Array.isArray(data.examples)
+      ? data.examples.map(String).filter(Boolean)
+      : data.example
+      ? [String(data.example)]
+      : [];
+    const updatedWord: DictionaryWord = {
+      ...originalWord,
+      word: data.word,
+      partOfSpeech: data.partOfSpeech,
+      phonetic: data.phonetic,
+      definition: data.definition,
+      example: examples[0] || data.example,
+      examples,
+      arabic: data.arabic,
+      arabicTransliteration: data.arabicTransliteration,
+      visualTheme: resolveVisualTheme(data.category, 'literature'),
+      motif: data.imageUrl ? 'custom' : 'dictionary',
+      imageUrl: typeof data.imageUrl === 'string' && data.imageUrl ? data.imageUrl : undefined,
+      sources: Array.isArray(data.sources) ? data.sources : undefined,
+    };
+    commitProgress((prev) => ({
+      ...prev,
+      wordOverrides: {
+        ...(prev.wordOverrides || {}),
+        [originalWord.id]: updatedWord,
+      },
+    }));
+    setToastText(`« ${updatedWord.word} » mis à jour avec succès !`);
+  };
+
+  const handleAddWordToDifficulty = async (
+    letter: string,
+    difficulty: 'facile' | 'moyen' | 'difficile' | 'expert',
+    query: string,
+  ) => {
+    if (!query.trim()) return;
+    const response = await fetch('/api/dictionary/lookup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: query.trim() }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      const msg = data.error || 'Erreur lors de l’ajout du mot.';
+      setToastText(msg);
+      throw new Error(msg);
+    }
+    const examples = Array.isArray(data.examples)
+      ? data.examples.map(String).filter(Boolean)
+      : data.example
+      ? [String(data.example)]
+      : [];
+    const newWord: DictionaryWord = {
+      id: `custom-${letter.toLowerCase()}-${String(data.word || query).toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
+      letter: letter.toUpperCase(),
+      word: data.word,
+      partOfSpeech: data.partOfSpeech,
+      phonetic: data.phonetic,
+      definition: data.definition,
+      example: examples[0] || data.example,
+      examples,
+      arabic: data.arabic,
+      arabicTransliteration: data.arabicTransliteration,
+      visualTheme: resolveVisualTheme(data.category, 'literature'),
+      motif: 'custom',
+      imageUrl: typeof data.imageUrl === 'string' && data.imageUrl ? data.imageUrl : undefined,
+      sources: Array.isArray(data.sources) ? data.sources : undefined,
+      difficulty,
+    };
+    commitProgress((prev) => ({
+      ...prev,
+      customWords: [newWord, ...(prev.customWords || [])],
+      deletedWordIds: (prev.deletedWordIds || []).filter((id) => id !== newWord.id),
+    }));
+    setToastText(`« ${newWord.word} » ajouté en ${difficulty} !`);
+  };
+
+  const handleDeleteWord = (word: DictionaryWord) => {
+    commitProgress((prev) => {
+      const nextOverrides = { ...(prev.wordOverrides || {}) };
+      delete nextOverrides[word.id];
+      const nextDeleted = new Set(prev.deletedWordIds || []);
+      nextDeleted.add(word.id);
+      return {
+        ...prev,
+        customWords: (prev.customWords || []).filter((w) => w.id !== word.id),
+        favoriteWordIds: (prev.favoriteWordIds || []).filter((id) => id !== word.id),
+        learnedWordIds: prev.learnedWordIds.filter((id) => id !== word.id),
+        wordOverrides: nextOverrides,
+        deletedWordIds: Array.from(nextDeleted),
+      };
+    });
+    setToastText(`« ${word.word} » supprimé.`);
   };
 
   const handleQuizComplete = (
@@ -346,7 +525,7 @@ export default function App() {
       : null;
 
   return (
-    <div className={`min-h-screen transition-colors ${getVariantSurfaceClasses(themeVariant)}`}>
+    <div className="min-h-screen transition-colors lexis-canvas text-slate-900 dark:text-slate-100">
       {/* Top Navigation Bar (Strict 3-Zone Contract) */}
       <header className="lexis-surface border-b">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-4 py-4 sm:px-6">
@@ -383,12 +562,25 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: 1 primary action (Paramètres) */}
-          <div className="flex items-center shrink-0">
+          {/* Zone 3: Actions (Boîte à Malices & Paramètres) */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                playClickPop();
+                setFunZoneOpen(true);
+              }}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-amber-300/80 bg-amber-50/90 px-3 py-2 text-xs font-bold text-amber-900 shadow-xs transition-transform hover:scale-105 active:scale-95 whitespace-nowrap shrink-0 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
+              title="Ouvrir la Boîte à Malices (Roue surprise, Devinettes, Xylophone, Étoiles)"
+            >
+              <Sparkles className="h-4 w-4 text-amber-500 animate-spin" />
+              <span>Boîte à Malices 🎁</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-indigo-100 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-indigo-50 whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-indigo-100 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-indigo-50 whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
             >
               <SlidersHorizontal className="lexis-accent-text h-4 w-4" />
               <span>Paramètres</span>
@@ -418,6 +610,16 @@ export default function App() {
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => {
+              playClickPop();
+              setFunZoneOpen(true);
+            }}
+            className="flex items-center gap-1 font-bold text-amber-600 whitespace-nowrap shrink-0 dark:text-amber-400"
+          >
+            <span>🎁 Boîte à Malices</span>
+          </button>
         </nav>
       </header>
 
@@ -429,7 +631,11 @@ export default function App() {
             selectedLetter={selectedLetter}
             onSelectLetter={setSelectedLetter}
             onToggleLearnWord={handleToggleLearnWord}
+            onToggleFavoriteWord={handleToggleFavoriteWord}
             onAddCustomWord={handleAddCustomWord}
+            onUpdateWord={handleUpdateWord}
+            onAddWordToDifficulty={handleAddWordToDifficulty}
+            onDeleteWord={handleDeleteWord}
             onQuizComplete={handleQuizComplete}
             onOpenAiWithWord={(word) => {
               setAiFocusWord(word);
@@ -501,6 +707,27 @@ export default function App() {
         </div>
       </footer>
 
+      {/* Ambient Magic Starlight Dust */}
+      {sparklesEnabled && (
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+          {[...Array(24)].map((_, i) => (
+            <span
+              key={i}
+              className="absolute animate-magic-twinkle select-none text-amber-400/60 dark:text-amber-300/40"
+              style={{
+                top: `${(i * 17 + 7) % 95}%`,
+                left: `${(i * 23 + 13) % 96}%`,
+                fontSize: `${12 + (i % 4) * 5}px`,
+                animationDelay: `${(i * 0.3) % 3}s`,
+                animationDuration: `${2.4 + (i % 3) * 0.8}s`,
+              }}
+            >
+              ✦
+            </span>
+          ))}
+        </div>
+      )}
+
       {/* Settings Modal */}
       <SettingsModal
         open={settingsOpen}
@@ -514,6 +741,26 @@ export default function App() {
         onChangeAudioSettings={setAudioSettings}
         onToggleFreeExplore={handleToggleFreeExplore}
         onLogout={() => void handleSwitchUser()}
+        onOpenFunZone={() => {
+          setSettingsOpen(false);
+          setFunZoneOpen(true);
+        }}
+        sparklesEnabled={sparklesEnabled}
+        onToggleSparkles={handleToggleSparkles}
+        onTriggerFireworks={handleTriggerFireworks}
+      />
+
+      {/* Fun Zone Modal (La Boîte à Malices) */}
+      <FunZoneModal
+        open={funZoneOpen}
+        onClose={() => setFunZoneOpen(false)}
+        progress={progress}
+        onAwardXp={handleAwardXp}
+        onTriggerFireworks={handleTriggerFireworks}
+        audioSettings={audioSettings}
+        onChangeAudioSettings={setAudioSettings}
+        sparklesEnabled={sparklesEnabled}
+        onToggleSparkles={handleToggleSparkles}
       />
 
       {/* Toast Feedback */}

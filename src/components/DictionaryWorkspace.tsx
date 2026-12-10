@@ -2,28 +2,60 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   BookOpen,
   Check,
-  ChevronLeft,
-  ChevronRight,
+  Edit3,
+  ExternalLink,
   GraduationCap,
   Lock,
   MessageSquare,
+  Plus,
   Search,
   Star,
+  Trash2,
   Volume2,
 } from 'lucide-react';
 import { ALPHABET_MODULES, ALL_WORDS } from '../data/dictionary';
 import { countCompletedModules, countStars, getScholarLevel } from '../data/badges';
-import type { DictionaryWord, UserProgress } from '../types';
+import type { DictionaryWord, UserProgress, VisualTheme } from '../types';
 import { isSpeechSupported, speakText } from '../utils/speech';
 import { ModuleQuiz } from './ModuleQuiz';
 import { WordIllustration } from './WordIllustration';
+
+const VALID_VISUAL_THEMES: ReadonlySet<string> = new Set([
+  'nature',
+  'astronomy',
+  'science',
+  'architecture',
+  'art',
+  'ocean',
+  'music',
+  'literature',
+  'travel',
+  'light',
+  'food',
+  'emotion',
+]);
+
+function resolveVisualTheme(category: unknown, fallback: VisualTheme = 'literature'): VisualTheme {
+  if (typeof category === 'string' && VALID_VISUAL_THEMES.has(category)) {
+    return category as VisualTheme;
+  }
+  return fallback;
+}
 
 interface DictionaryWorkspaceProps {
   progress: UserProgress;
   selectedLetter: string;
   onSelectLetter: (letter: string) => void;
   onToggleLearnWord: (word: DictionaryWord) => void;
+  onToggleFavoriteWord: (word: DictionaryWord) => void;
   onAddCustomWord: (word: DictionaryWord) => void;
+  onUpdateWord: (originalWord: DictionaryWord, newQuery: string) => Promise<void>;
+  onAddWordToDifficulty: (
+    letter: string,
+    difficulty: 'facile' | 'moyen' | 'difficile' | 'expert',
+    query: string,
+  ) => Promise<void>;
+  onDeleteWord: (word: DictionaryWord) => void;
   onQuizComplete: (
     letter: string,
     result: { score: number; total: number; passed: boolean; xpEarned: number },
@@ -46,7 +78,11 @@ export function DictionaryWorkspace({
   selectedLetter,
   onSelectLetter,
   onToggleLearnWord,
+  onToggleFavoriteWord,
   onAddCustomWord,
+  onUpdateWord,
+  onAddWordToDifficulty,
+  onDeleteWord,
   onQuizComplete,
   onOpenAiWithWord,
 }: DictionaryWorkspaceProps) {
@@ -56,17 +92,78 @@ export function DictionaryWorkspace({
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookupResult, setLookupResult] = useState<DictionaryWord | null>(null);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
-  const [moduleFilter, setModuleFilter] = useState<'all' | 'unlearned' | 'learned'>('all');
+  const [moduleFilter, setModuleFilter] = useState<'all' | 'unlearned' | 'learned' | 'favorites'>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<'all' | 'facile' | 'moyen' | 'difficile' | 'expert'>('all');
   const [moduleSearch, setModuleSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+
+  const [editingWord, setEditingWord] = useState<DictionaryWord | null>(null);
+  const [editInputValue, setEditInputValue] = useState('');
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const [addingDifficulty, setAddingDifficulty] = useState<
+    'facile' | 'moyen' | 'difficile' | 'expert' | null
+  >(null);
+  const [addInputValue, setAddInputValue] = useState('');
+  const [isAdding, setIsAdding] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const [deletingWord, setDeletingWord] = useState<DictionaryWord | null>(null);
+
+  const handleEditSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingWord || !editInputValue.trim() || isUpdating) return;
+    setIsUpdating(true);
+    setEditError(null);
+    try {
+      await onUpdateWord(editingWord, editInputValue.trim());
+      setEditingWord(null);
+      setEditInputValue('');
+    } catch (err) {
+      setEditError(
+        err instanceof Error ? err.message : 'Impossible de mettre à jour ce mot pour le moment.',
+      );
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleAddSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!addingDifficulty || !addInputValue.trim() || isAdding) return;
+    setIsAdding(true);
+    setAddError(null);
+    try {
+      await onAddWordToDifficulty(activeModule.letter, addingDifficulty, addInputValue.trim());
+      setAddingDifficulty(null);
+      setAddInputValue('');
+    } catch (err) {
+      setAddError(
+        err instanceof Error ? err.message : 'Impossible d’ajouter ce mot pour le moment.',
+      );
+    } finally {
+      setIsAdding(false);
+    }
+  };
 
   useEffect(() => {
     setCurrentPage(1);
   }, [selectedLetter, moduleFilter, difficultyFilter, moduleSearch]);
 
-  const activeModule =
+  const rawActiveModule =
     ALPHABET_MODULES.find((m) => m.letter === selectedLetter) || ALPHABET_MODULES[0];
+  const deletedIds = new Set(progress.deletedWordIds || []);
+  const customWordsForLetter = (progress.customWords || []).filter(
+    (w) => w.letter.toUpperCase() === rawActiveModule.letter.toUpperCase(),
+  );
+  const activeModuleWords = [...rawActiveModule.words, ...customWordsForLetter]
+    .filter((w) => !deletedIds.has(w.id))
+    .map((w) => (progress.wordOverrides && progress.wordOverrides[w.id]) || w);
+
+  const activeModule = {
+    ...rawActiveModule,
+    words: activeModuleWords,
+  };
 
   const isLetterUnlocked = (index: number, letter: string): boolean => {
     if (progress.freeExploreUnlocked || index === 0) return true;
@@ -120,6 +217,12 @@ export function DictionaryWorkspace({
         .charAt(0)
         .toUpperCase();
 
+      const examples = Array.isArray(data.examples)
+        ? data.examples.map(String).filter(Boolean)
+        : data.example
+        ? [String(data.example)]
+        : [];
+
       const wordObj: DictionaryWord = {
         id: `custom-${String(data.word || lookupQuery).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
         letter: /[A-Z]/.test(firstLetter) ? firstLetter : 'A',
@@ -127,11 +230,14 @@ export function DictionaryWorkspace({
         partOfSpeech: data.partOfSpeech,
         phonetic: data.phonetic,
         definition: data.definition,
-        example: data.example,
+        example: examples[0] || data.example,
+        examples,
         arabic: data.arabic,
         arabicTransliteration: data.arabicTransliteration,
-        visualTheme: 'literature',
-        motif: 'dictionary',
+        visualTheme: resolveVisualTheme(data.category, 'literature'),
+        motif: data.imageUrl ? 'custom' : 'dictionary',
+        imageUrl: typeof data.imageUrl === 'string' && data.imageUrl ? data.imageUrl : undefined,
+        sources: Array.isArray(data.sources) ? data.sources : undefined,
       };
       setLookupResult(wordObj);
     } catch (err) {
@@ -148,6 +254,9 @@ export function DictionaryWorkspace({
     progress.learnedWordIds.includes(w.id),
   ).length;
   const unlearnedInModule = activeModule.words.length - learnedInModule;
+  const favoritesInModule = activeModule.words.filter((w) =>
+    (progress.favoriteWordIds || []).includes(w.id),
+  ).length;
 
   const normalizedSearch = moduleSearch
     .trim()
@@ -157,8 +266,10 @@ export function DictionaryWorkspace({
 
   const visibleWords = activeModule.words.filter((w) => {
     const isLearned = progress.learnedWordIds.includes(w.id);
+    const isFav = (progress.favoriteWordIds || []).includes(w.id);
     if (moduleFilter === 'learned' && !isLearned) return false;
     if (moduleFilter === 'unlearned' && isLearned) return false;
+    if (moduleFilter === 'favorites' && !isFav) return false;
     if (difficultyFilter !== 'all' && (w.difficulty || 'moyen') !== difficultyFilter) return false;
     if (!normalizedSearch) return true;
     const normWord = w.word
@@ -337,11 +448,41 @@ export function DictionaryWorkspace({
               <p className="mt-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
                 {lookupResult.definition}
               </p>
-              <p className="mt-2 text-sm italic text-slate-500 dark:text-slate-400">
-                « {lookupResult.example} »
-              </p>
+              <div className="mt-2 space-y-1">
+                {(lookupResult.examples && lookupResult.examples.length > 0
+                  ? lookupResult.examples
+                  : [lookupResult.example]
+                ).map((ex, i) => (
+                  <p key={i} className="text-sm italic text-slate-500 dark:text-slate-400">
+                    « {ex} »
+                  </p>
+                ))}
+              </div>
+              {lookupResult.sources && lookupResult.sources.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="font-medium">Sources Google :</span>
+                  {lookupResult.sources.slice(0, 3).map((src, idx) => (
+                    <a
+                      key={idx}
+                      href={src.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 underline hover:text-blue-600 dark:hover:text-violet-300"
+                    >
+                      <span>{src.title}</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="flex flex-col justify-between gap-4 md:col-span-5 md:border-l md:border-slate-200 md:pl-6 dark:md:border-slate-800">
+              {lookupResult.imageUrl && (
+                <WordIllustration
+                  word={lookupResult}
+                  className="aspect-16/9 w-full overflow-hidden rounded-xl"
+                />
+              )}
               <div dir="rtl" className="text-right">
                 <p className="text-xs text-slate-500 dark:text-slate-400" dir="ltr">
                   Traduction arabe
@@ -393,7 +534,7 @@ export function DictionaryWorkspace({
                   className="lexis-gradient inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-95 whitespace-nowrap shrink-0"
                 >
                   <Check className="h-3.5 w-3.5" />
-                  <span>Enregistrer (+15 XP)</span>
+                  <span>Enregistrer</span>
                 </button>
               </div>
             </div>
@@ -533,6 +674,7 @@ export function DictionaryWorkspace({
                       { id: 'all', label: `Tous (${activeModule.words.length})` },
                       { id: 'unlearned', label: `À apprendre (${unlearnedInModule})` },
                       { id: 'learned', label: `Maîtrisés (${learnedInModule})` },
+                      { id: 'favorites', label: `Favoris (★ ${favoritesInModule})` },
                     ] as const
                   ).map((tab) => (
                     <button
@@ -602,6 +744,7 @@ export function DictionaryWorkspace({
                   type="button"
                   onClick={() => {
                     setModuleFilter('all');
+                    setDifficultyFilter('all');
                     setModuleSearch('');
                   }}
                   className="lexis-gradient mt-3 inline-flex min-h-9 items-center rounded-lg px-4 py-1.5 text-xs font-semibold text-white hover:opacity-95"
@@ -610,176 +753,398 @@ export function DictionaryWorkspace({
                 </button>
               </div>
             ) : (
-              <>
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {paginatedWords.map((word) => {
-                  const isLearned = progress.learnedWordIds.includes(word.id);
-                  const frAudioKey = `${word.id}-fr`;
-                  const arAudioKey = `${word.id}-ar`;
+              <div className="space-y-12">
+                {[
+                  { id: 'facile', title: 'Facile (CP - CE1)', badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
+                  { id: 'moyen', title: 'Moyen (CE2 - CM1)', badgeClass: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300' },
+                  { id: 'difficile', title: 'Difficile (CM2)', badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
+                  { id: 'expert', title: 'Expert (6e)', badgeClass: 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300' },
+                ].map((diff) => {
+                  if (difficultyFilter !== 'all' && difficultyFilter !== diff.id) return null;
+                  const wordsInLevel = visibleWords.filter((w) => (w.difficulty || 'moyen') === diff.id);
+                  if (wordsInLevel.length === 0 && difficultyFilter !== 'all') return null;
 
-              return (
-                <article
-                  key={word.id}
-                  className="lexis-surface group flex flex-col overflow-hidden rounded-2xl border transition-colors"
-                >
-                  <WordIllustration word={word} className="aspect-4/3 w-full" />
+                  return (
+                    <div key={diff.id} className="space-y-4">
+                      <div className="flex items-center justify-between border-b border-slate-200 pb-2 dark:border-slate-800">
+                        <div className="flex items-center gap-2">
+                          <span className={`px-2.5 py-1 rounded-md text-xs font-semibold uppercase tracking-wider ${diff.badgeClass}`}>
+                            {diff.title}
+                          </span>
+                          <span className="text-xs text-slate-500 dark:text-slate-400">
+                            ({wordsInLevel.length} mot{wordsInLevel.length > 1 ? 's' : ''})
+                          </span>
+                        </div>
+                      </div>
 
-                  <div className="flex flex-1 flex-col justify-between p-5">
-                    <div>
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="font-display text-2xl font-semibold text-slate-900 dark:text-white">
-                              {word.word}
-                            </h3>
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${
-                              (word.difficulty || 'moyen') === 'facile' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' :
-                              (word.difficulty || 'moyen') === 'moyen' ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300' :
-                              (word.difficulty || 'moyen') === 'difficile' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' :
-                              'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300'
-                            }`}>
-                              {word.difficulty || 'moyen'}
-                            </span>
+                      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                        {wordsInLevel.map((word) => {
+                          const isLearned = progress.learnedWordIds.includes(word.id);
+                          const frAudioKey = `${word.id}-fr`;
+                          const arAudioKey = `${word.id}-ar`;
+
+                          return (
+                            <article
+                              key={word.id}
+                              className="lexis-surface group flex flex-col overflow-hidden rounded-2xl border transition-colors"
+                            >
+                              <WordIllustration word={word} className="aspect-4/3 w-full" />
+
+                              <div className="flex flex-1 flex-col justify-between p-5">
+                                <div>
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div>
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <h3 className="font-display text-2xl font-semibold text-slate-900 dark:text-white">
+                                          {word.word}
+                                        </h3>
+                                        <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${
+                                          (word.difficulty || 'moyen') === 'facile' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' :
+                                          (word.difficulty || 'moyen') === 'moyen' ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300' :
+                                          (word.difficulty || 'moyen') === 'difficile' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' :
+                                          'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300'
+                                        }`}>
+                                          {word.difficulty || 'moyen'}
+                                        </span>
+                                      </div>
+                                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                        {word.partOfSpeech} <span aria-hidden="true">·</span>{' '}
+                                        <span className="font-mono">{word.phonetic}</span>
+                                      </p>
+                                    </div>
+
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditError(null);
+                                          setEditingWord(word);
+                                          setEditInputValue(word.word);
+                                        }}
+                                        aria-label={`Modifier le mot ${word.word}`}
+                                        title="Modifier / renommer le mot"
+                                        className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-indigo-100 text-slate-400 hover:border-blue-300 hover:text-blue-600 dark:border-slate-700 dark:text-slate-400 dark:hover:text-violet-300"
+                                      >
+                                        <Edit3 className="h-4 w-4" />
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => onToggleFavoriteWord(word)}
+                                        aria-label={`Ajouter ${word.word} aux favoris`}
+                                        title="Ajouter aux favoris"
+                                        className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border transition-colors ${
+                                          (progress.favoriteWordIds || []).includes(word.id)
+                                            ? 'border-amber-400 bg-amber-50 text-amber-600 dark:border-amber-500 dark:bg-amber-950/60 dark:text-amber-300'
+                                            : 'border-indigo-100 text-slate-400 hover:border-amber-300 hover:text-amber-500 dark:border-slate-700 dark:text-slate-400 dark:hover:text-amber-300'
+                                        }`}
+                                      >
+                                        <Star className={`h-4 w-4 ${
+                                          (progress.favoriteWordIds || []).includes(word.id) ? 'fill-amber-400 text-amber-500' : ''
+                                        }`} />
+                                      </button>
+
+                                      {speechAvailable && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handlePlayAudio(frAudioKey, word.word, 'fr-FR')}
+                                          aria-label={`Écouter la prononciation française de ${word.word}`}
+                                          className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors shrink-0 ${
+                                            playingAudioId === frAudioKey
+                                              ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-300'
+                                              : 'border-indigo-100 text-slate-600 hover:bg-indigo-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
+                                          }`}
+                                        >
+                                          <Volume2 className="h-4 w-4" />
+                                          <span>{playingAudioId === frAudioKey ? '...' : 'FR'}</span>
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <p className="mt-3 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                                    {word.definition}
+                                  </p>
+                                  <div className="mt-2 space-y-1">
+                                    {(word.examples && word.examples.length > 0
+                                      ? word.examples
+                                      : [word.example]
+                                    )
+                                      .slice(0, 3)
+                                      .map((ex, exIdx) => (
+                                        <p
+                                          key={exIdx}
+                                          className="text-xs italic leading-relaxed text-slate-500 dark:text-slate-400"
+                                        >
+                                          « {ex} »
+                                        </p>
+                                      ))}
+                                  </div>
+                                  {word.sources && word.sources.length > 0 && (
+                                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400 dark:text-slate-500">
+                                      <span>Google :</span>
+                                      {word.sources.slice(0, 2).map((src, sIdx) => (
+                                        <a
+                                          key={sIdx}
+                                          href={src.url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-0.5 underline hover:text-blue-600 dark:hover:text-violet-300"
+                                        >
+                                          <span className="max-w-[140px] truncate">{src.title}</span>
+                                          <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                                        </a>
+                                      ))}
+                                    </div>
+                                  )}
+
+                                  <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+                                    {speechAvailable && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handlePlayAudio(
+                                            arAudioKey,
+                                            word.arabic,
+                                            'ar-SA',
+                                            word.arabicTransliteration,
+                                          )
+                                        }
+                                        aria-label={`Écouter la prononciation arabe de ${word.word}`}
+                                        className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                                          playingAudioId === arAudioKey
+                                            ? 'border-violet-600 bg-violet-50 text-violet-700 dark:border-violet-400 dark:bg-violet-950/60 dark:text-violet-300'
+                                            : 'border-indigo-100 text-slate-600 hover:bg-indigo-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+                                        }`}
+                                      >
+                                        <Volume2 className="h-3.5 w-3.5" />
+                                        <span>{playingAudioId === arAudioKey ? '...' : 'AR'}</span>
+                                      </button>
+                                    )}
+                                    <div className="ml-auto text-right">
+                                      <p
+                                        className="lexis-accent-text arabic-script text-2xl font-bold"
+                                        dir="rtl"
+                                      >
+                                        {word.arabic}
+                                      </p>
+                                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                                        {word.arabicTransliteration}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+                                  <button
+                                    type="button"
+                                    onClick={() => onToggleLearnWord(word)}
+                                    className={`inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                                      isLearned
+                                        ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-950'
+                                        : 'lexis-gradient text-white hover:opacity-95'
+                                    }`}
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                    <span>{isLearned ? 'Mot maîtrisé' : 'Marquer appris (+15 XP)'}</span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenAiWithWord(word.word)}
+                                    aria-label={`Pratiquer le mot ${word.word} avec le Tuteur IA`}
+                                    title="Pratiquer avec le Tuteur IA"
+                                    className="lexis-surface lexis-accent-text inline-flex h-10 w-10 items-center justify-center rounded-lg border transition-opacity hover:opacity-80 shrink-0"
+                                  >
+                                    <MessageSquare className="h-4 w-4" />
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeletingWord(word)}
+                                    aria-label={`Supprimer le mot ${word.word}`}
+                                    title="Supprimer ce mot"
+                                    className="lexis-surface inline-flex h-10 w-10 items-center justify-center rounded-lg border text-slate-400 transition-colors hover:border-rose-300 hover:text-rose-600 shrink-0 dark:text-slate-400 dark:hover:border-rose-700 dark:hover:text-rose-400"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                </div>
+                              </div>
+                            </article>
+                          );
+                        })}
+
+                        {/* Plus button card to add a word in this difficulty class */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAddError(null);
+                            setAddingDifficulty(diff.id as 'facile' | 'moyen' | 'difficile' | 'expert');
+                            setAddInputValue('');
+                          }}
+                          className="lexis-surface flex min-h-[320px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 p-6 text-center transition-colors hover:border-blue-500 hover:bg-slate-50/50 dark:border-slate-700 dark:hover:border-violet-500 dark:hover:bg-slate-900/50"
+                        >
+                          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 text-blue-600 dark:bg-violet-950 dark:text-violet-300">
+                            <Plus className="h-6 w-6" />
                           </div>
-                          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                            {word.partOfSpeech} <span aria-hidden="true">·</span>{' '}
-                            <span className="font-mono">{word.phonetic}</span>
+                          <p className="mt-3 font-display text-base font-semibold text-slate-800 dark:text-slate-200">
+                            Ajouter un mot ({diff.title.split(' ')[0]})
                           </p>
-                        </div>
-
-                        {speechAvailable && (
-                          <button
-                            type="button"
-                            onClick={() => handlePlayAudio(frAudioKey, word.word, 'fr-FR')}
-                            aria-label={`Écouter la prononciation française de ${word.word}`}
-                            className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors shrink-0 ${
-                              playingAudioId === frAudioKey
-                                ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-300'
-                                : 'border-indigo-100 text-slate-600 hover:bg-indigo-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
-                            }`}
-                          >
-                            <Volume2 className="h-4 w-4" />
-                            <span>{playingAudioId === frAudioKey ? '...' : 'FR'}</span>
-                          </button>
-                        )}
-                      </div>
-
-                      <p className="mt-3 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
-                        {word.definition}
-                      </p>
-                      <p className="mt-2 text-xs italic leading-relaxed text-slate-500 dark:text-slate-400">
-                        « {word.example} »
-                      </p>
-
-                      {/* Arabic Translation Block */}
-                      <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
-                        {speechAvailable && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handlePlayAudio(
-                                arAudioKey,
-                                word.arabic,
-                                'ar-SA',
-                                word.arabicTransliteration,
-                              )
-                            }
-                            aria-label={`Écouter la prononciation arabe de ${word.word}`}
-                            className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                              playingAudioId === arAudioKey
-                                ? 'border-violet-600 bg-violet-50 text-violet-700 dark:border-violet-400 dark:bg-violet-950/60 dark:text-violet-300'
-                                : 'border-indigo-100 text-slate-600 hover:bg-indigo-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
-                            }`}
-                          >
-                            <Volume2 className="h-3.5 w-3.5" />
-                            <span>{playingAudioId === arAudioKey ? '...' : 'AR'}</span>
-                          </button>
-                        )}
-                        <div className="ml-auto text-right">
-                          <p
-                            className="lexis-accent-text arabic-script text-2xl font-bold"
-                            dir="rtl"
-                          >
-                            {word.arabic}
+                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            Traduction, définition et image générées automatiquement
                           </p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {word.arabicTransliteration}
-                          </p>
-                        </div>
+                        </button>
                       </div>
                     </div>
-
-                    <div className="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-                      <button
-                        type="button"
-                        onClick={() => onToggleLearnWord(word)}
-                        className={`inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
-                          isLearned
-                            ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-950'
-                            : 'lexis-gradient text-white hover:opacity-95'
-                        }`}
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                        <span>{isLearned ? 'Mot maîtrisé' : 'Marquer appris (+15 XP)'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => onOpenAiWithWord(word.word)}
-                        aria-label={`Pratiquer le mot ${word.word} avec le Tuteur IA`}
-                        title="Pratiquer avec le Tuteur IA"
-                        className="lexis-surface lexis-accent-text inline-flex h-10 w-10 items-center justify-center rounded-lg border transition-opacity hover:opacity-80 shrink-0"
-                      >
-                        <MessageSquare className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+                  );
+                })}
               </div>
-
-              {totalPages > 1 && (
-                <nav
-                  aria-label="Pagination du module"
-                  className="lexis-surface flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3"
-                >
-                  <button
-                    type="button"
-                    disabled={safePage <= 1}
-                    onClick={() => {
-                      setCurrentPage((p) => Math.max(1, p - 1));
-                      window.scrollTo({ top: 320, behavior: 'smooth' });
-                    }}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                    <span>Précédent</span>
-                  </button>
-
-                  <span className="font-mono text-xs font-semibold text-slate-700 tabular-nums dark:text-slate-200">
-                    Page {safePage} sur {totalPages} · {visibleWords.length} fiches
-                  </span>
-
-                  <button
-                    type="button"
-                    disabled={safePage >= totalPages}
-                    onClick={() => {
-                      setCurrentPage((p) => Math.min(totalPages, p + 1));
-                      window.scrollTo({ top: 320, behavior: 'smooth' });
-                    }}
-                    className="lexis-gradient inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    <span>Suivant</span>
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </nav>
-              )}
-              </>
             )}
           </div>
         )}
       </section>
+
+      {/* Edit Word Modal */}
+      {editingWord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="lexis-surface w-full max-w-md rounded-2xl border p-6 shadow-2xl">
+            <h3 className="font-display text-xl font-semibold text-slate-900 dark:text-white">
+              Modifier le mot « {editingWord.word} »
+            </h3>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+              Entrez le nouveau mot. Une recherche Google trouve automatiquement la définition française exacte, des exemples, la traduction arabe, la phonétique et l’image.
+            </p>
+            <form onSubmit={handleEditSubmit} className="mt-5 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+                  Nouveau mot en français
+                </label>
+                <input
+                  type="text"
+                  value={editInputValue}
+                  onChange={(e) => setEditInputValue(e.target.value)}
+                  placeholder="Ex. : Assiette, Acier, Horizon..."
+                  required
+                  className="min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-4 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-violet-400"
+                />
+              </div>
+              {editError && (
+                <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                  {editError}
+                </p>
+              )}
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={isUpdating}
+                  onClick={() => {
+                    setEditError(null);
+                    setEditingWord(null);
+                  }}
+                  className="rounded-lg px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={isUpdating || !editInputValue.trim()}
+                  className="lexis-gradient inline-flex min-h-10 items-center gap-2 rounded-lg px-5 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50"
+                >
+                  <span>{isUpdating ? 'Recherche Google & mise à jour...' : 'Générer & Mettre à jour'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Word Modal */}
+      {addingDifficulty && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="lexis-surface w-full max-w-md rounded-2xl border p-6 shadow-2xl">
+            <h3 className="font-display text-xl font-semibold text-slate-900 dark:text-white">
+              Ajouter un mot ({addingDifficulty.toUpperCase()}) - Module {activeModule.letter}
+            </h3>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+              Écrivez un mot. Une recherche Google génère automatiquement la définition française exacte, des exemples, la traduction en arabe, la phonétique et l’image.
+            </p>
+            <form onSubmit={handleAddSubmit} className="mt-5 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+                  Mot en français
+                </label>
+                <input
+                  type="text"
+                  value={addInputValue}
+                  onChange={(e) => setAddInputValue(e.target.value)}
+                  placeholder="Ex. : Assiette, Acier, Cartographie..."
+                  required
+                  className="min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-4 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-violet-400"
+                />
+              </div>
+              {addError && (
+                <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                  {addError}
+                </p>
+              )}
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={isAdding}
+                  onClick={() => {
+                    setAddError(null);
+                    setAddingDifficulty(null);
+                  }}
+                  className="rounded-lg px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={isAdding || !addInputValue.trim()}
+                  className="lexis-gradient inline-flex min-h-10 items-center gap-2 rounded-lg px-5 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50"
+                >
+                  <span>{isAdding ? 'Recherche Google & création...' : 'Ajouter & Générer'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Word Confirmation Modal */}
+      {deletingWord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="lexis-surface w-full max-w-md rounded-2xl border p-6 shadow-2xl">
+            <h3 className="font-display text-xl font-semibold text-slate-900 dark:text-white">
+              Supprimer le mot « {deletingWord.word} » ?
+            </h3>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              Ce mot sera retiré de ce module et de vos listes. Vous pourrez toujours en ajouter d’autres à tout moment.
+            </p>
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setDeletingWord(null)}
+                className="rounded-lg px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteWord(deletingWord);
+                  setDeletingWord(null);
+                }}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-rose-600 px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-700"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Supprimer</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

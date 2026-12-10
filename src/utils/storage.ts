@@ -33,7 +33,10 @@ export function createInitialProgress(): UserProgress {
     hasSetUsername: false,
     xp: 0,
     learnedWordIds: [],
+    favoriteWordIds: [],
     customWords: [],
+    wordOverrides: {},
+    deletedWordIds: [],
     moduleProgress: {},
     unlockedBadges: [],
     aiSessionsCount: 0,
@@ -85,7 +88,13 @@ export function loadProgress(): UserProgress {
           : 'Monde',
       hasSetUsername: parsed.hasSetUsername === true || hasCustomName,
       learnedWordIds: Array.isArray(parsed.learnedWordIds) ? parsed.learnedWordIds : [],
+      favoriteWordIds: Array.isArray(parsed.favoriteWordIds) ? parsed.favoriteWordIds : [],
       customWords: Array.isArray(parsed.customWords) ? parsed.customWords : [],
+      wordOverrides:
+        parsed.wordOverrides && typeof parsed.wordOverrides === 'object'
+          ? parsed.wordOverrides
+          : {},
+      deletedWordIds: Array.isArray(parsed.deletedWordIds) ? parsed.deletedWordIds : [],
       moduleProgress:
         parsed.moduleProgress && typeof parsed.moduleProgress === 'object'
           ? parsed.moduleProgress
@@ -225,11 +234,26 @@ export function saveTheme(theme: 'light' | 'dark'): void {
   }
 }
 
+const VALID_THEME_VARIANTS: ReadonlySet<string> = new Set([
+  'sapphire',
+  'ocean',
+  'royal',
+  'emerald',
+  'sunset',
+  'candy',
+  'galaxy',
+  'gold',
+  'volcano',
+  'mint',
+  'lavender',
+  'cyber',
+]);
+
 export function loadThemeVariant(): ThemeVariant {
   try {
     const stored = localStorage.getItem(THEME_VARIANT_KEY);
-    if (stored === 'sapphire' || stored === 'ocean' || stored === 'royal') {
-      return stored;
+    if (stored && VALID_THEME_VARIANTS.has(stored)) {
+      return stored as ThemeVariant;
     }
   } catch {
     // Ignore

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Award, ArrowRight, RotateCcw, Sparkles, Star, X } from 'lucide-react';
+import { ArrowRight, RotateCcw, Sparkles, Star, X } from 'lucide-react';
 import { SPECIAL_BADGES } from '../data/badges';
+import { playFireworkBurst } from '../utils/funAudio';
 
 interface FireworksCanvasProps {
   active: boolean;
@@ -15,7 +16,7 @@ interface FireworksCanvasProps {
   onClose: () => void;
 }
 
-interface Particle {
+interface SparkParticle {
   x: number;
   y: number;
   vx: number;
@@ -24,9 +25,31 @@ interface Particle {
   color: string;
   size: number;
   decay: number;
+  trail: Array<{ x: number; y: number; alpha: number }>;
+  flicker: boolean;
 }
 
-const COLORS = ['#3B82F6', '#8B5CF6', '#6366F1', '#38BDF8', '#FBBF24', '#C084FC'];
+interface Rocket {
+  x: number;
+  y: number;
+  targetY: number;
+  vx: number;
+  vy: number;
+  color: string;
+  trail: Array<{ x: number; y: number }>;
+}
+
+const FIREWORK_COLORS = [
+  '#FF3366', // Ruby Red
+  '#FFD700', // Gold
+  '#00F5FF', // Electric Cyan
+  '#FF6600', // Fiery Orange
+  '#00FF88', // Emerald Green
+  '#FF00FF', // Vivid Magenta
+  '#AA00FF', // Deep Violet
+  '#FFFFFF', // White Flash
+  '#FFF275', // Light Gold
+];
 
 export function FireworksCanvas({
   active,
@@ -41,23 +64,49 @@ export function FireworksCanvas({
   onClose,
 }: FireworksCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [burstTrigger, setBurstTrigger] = useState(0);
+  const [secondsRemaining, setSecondsRemaining] = useState(5);
+
+  // Exact 5-second countdown timer that automatically closes after 5 seconds
+  useEffect(() => {
+    if (!active) return;
+    setSecondsRemaining(5);
+
+    const interval = setInterval(() => {
+      setSecondsRemaining((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          onClose();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [active, onClose]);
 
   useEffect(() => {
     if (!active) return;
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [active, onClose]);
 
+  // Realistic Fireworks Canvas Simulation
+  useEffect(() => {
+    if (!active) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let animationId = 0;
-    const particles: Particle[] = [];
+    let animId = 0;
+    const rockets: Rocket[] = [];
+    const particles: SparkParticle[] = [];
 
     const resize = () => {
       canvas.width = window.innerWidth;
@@ -66,53 +115,111 @@ export function FireworksCanvas({
     resize();
     window.addEventListener('resize', resize);
 
-    const createBurst = (cx: number, cy: number, count: number) => {
+    const launchRocket = (startX?: number, targetY?: number, color?: string) => {
+      const w = canvas.width;
+      const h = canvas.height;
+      const sx = startX ?? w * 0.15 + Math.random() * (w * 0.7);
+      const ty = targetY ?? h * 0.12 + Math.random() * (h * 0.38);
+      const c = color ?? FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)];
+      rockets.push({
+        x: sx,
+        y: h + 10,
+        targetY: ty,
+        vx: (Math.random() - 0.5) * 1.8,
+        vy: -(8.5 + Math.random() * 3.5),
+        color: c,
+        trail: [],
+      });
+    };
+
+    const explode = (cx: number, cy: number, baseColor: string) => {
+      playFireworkBurst();
+      const count = 90 + Math.floor(Math.random() * 50);
+      const isMultiColor = Math.random() > 0.4;
+      const hasWillowTrail = Math.random() > 0.5;
+
       for (let i = 0; i < count; i++) {
-        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
-        const speed = 2.2 + Math.random() * 5.8;
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
+        const speed = 1.8 + Math.random() * 7.2;
+        const color = isMultiColor
+          ? FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)]
+          : baseColor;
+
         particles.push({
           x: cx,
           y: cy,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 1.2,
+          vy: Math.sin(angle) * speed - 0.8,
           alpha: 1,
-          color: COLORS[Math.floor(Math.random() * COLORS.length)],
-          size: 2 + Math.random() * 2.5,
-          decay: 0.011 + Math.random() * 0.01,
+          color,
+          size: 1.8 + Math.random() * 2.2,
+          decay: hasWillowTrail ? 0.009 + Math.random() * 0.006 : 0.016 + Math.random() * 0.012,
+          trail: [],
+          flicker: Math.random() > 0.35,
         });
       }
     };
 
-    const launchSequence = () => {
-      const w = canvas.width;
-      const h = canvas.height;
-      createBurst(w * 0.25, h * 0.3, 48);
-      setTimeout(() => createBurst(w * 0.72, h * 0.28, 54), 240);
-      setTimeout(() => createBurst(w * 0.5, h * 0.22, 64), 520);
-      setTimeout(() => createBurst(w * 0.35, h * 0.42, 42), 900);
-      setTimeout(() => createBurst(w * 0.65, h * 0.38, 46), 1250);
-    };
+    // Staggered launch schedule over 5 seconds
+    const schedule = [
+      0, 200, 600, 950, 1300, 1700, 2100, 2500, 3000, 3500, 3900,
+    ];
+    const timers = schedule.map((delay) =>
+      setTimeout(() => {
+        launchRocket();
+        if (Math.random() > 0.35) {
+          setTimeout(() => launchRocket(), 150);
+        }
+      }, delay),
+    );
 
-    launchSequence();
-    const interval = setInterval(() => {
-      createBurst(
-        canvas.width * (0.2 + Math.random() * 0.6),
-        canvas.height * (0.18 + Math.random() * 0.32),
-        42,
-      );
-    }, 1400);
+    const render = () => {
+      // Trail fade effect on deep black screen
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    const stopTimer = setTimeout(() => clearInterval(interval), 7000);
+      // 1. Update & Draw Rockets
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        r.x += r.vx;
+        r.y += r.vy;
+        r.vy *= 0.985;
+        r.trail.push({ x: r.x, y: r.y });
+        if (r.trail.length > 8) r.trail.shift();
 
-    const tick = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // Draw rocket glowing trail
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        r.trail.forEach((pos, idx) => {
+          if (idx === 0) ctx.moveTo(pos.x, pos.y);
+          else ctx.lineTo(pos.x, pos.y);
+        });
+        ctx.stroke();
 
+        // Rocket head spark
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Explode condition
+        if (r.y <= r.targetY || r.vy >= -1) {
+          explode(r.x, r.y, r.color);
+          rockets.splice(i, 1);
+        }
+      }
+
+      // 2. Update & Draw Particles
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
+        p.trail.push({ x: p.x, y: p.y, alpha: p.alpha });
+        if (p.trail.length > 5) p.trail.shift();
+
         p.x += p.vx;
         p.y += p.vy;
-        p.vy += 0.065;
-        p.vx *= 0.985;
+        p.vx *= 0.975;
+        p.vy = p.vy * 0.975 + 0.085; // Gravity
         p.alpha -= p.decay;
 
         if (p.alpha <= 0) {
@@ -120,27 +227,43 @@ export function FireworksCanvas({
           continue;
         }
 
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, p.alpha);
+        // Draw spark trail
+        if (p.trail.length > 1) {
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = p.size * 0.7;
+          ctx.beginPath();
+          p.trail.forEach((pt, idx) => {
+            ctx.globalAlpha = Math.max(0, pt.alpha * 0.5);
+            if (idx === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          });
+          ctx.stroke();
+        }
+
+        // Draw particle head
+        const currentAlpha = p.flicker && Math.random() > 0.5 ? p.alpha * 0.5 : p.alpha;
+        ctx.globalAlpha = Math.max(0, Math.min(1, currentAlpha));
         ctx.fillStyle = p.color;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
       }
 
-      animationId = requestAnimationFrame(tick);
+      ctx.globalAlpha = 1;
+      animId = requestAnimationFrame(render);
     };
 
-    animationId = requestAnimationFrame(tick);
+    // Initial clear
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    animId = requestAnimationFrame(render);
 
     return () => {
-      cancelAnimationFrame(animationId);
-      clearInterval(interval);
-      clearTimeout(stopTimer);
+      cancelAnimationFrame(animId);
+      timers.forEach((t) => clearTimeout(t));
       window.removeEventListener('resize', resize);
     };
-  }, [active, burstTrigger]);
+  }, [active]);
 
   if (!active) return null;
 
@@ -148,90 +271,76 @@ export function FireworksCanvas({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-black p-4 text-white sm:p-8"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="fireworks-modal-title"
+      aria-labelledby="fireworks-title"
     >
+      {/* Fullscreen Realistic Fireworks Canvas */}
       <canvas
         ref={canvasRef}
-        className="pointer-events-none fixed inset-0 h-full w-full"
+        className="pointer-events-none fixed inset-0 z-0 h-full w-full bg-black"
         aria-hidden="true"
       />
 
-      <div className="relative z-10 w-full max-w-lg rounded-2xl border border-indigo-100 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-[#11182E] sm:p-8">
+      {/* Top Bar with 5-Second Countdown Badge & Close Button */}
+      <header className="relative z-10 flex w-full max-w-4xl items-center justify-between">
+        <div className="flex items-center gap-2.5 rounded-full border border-amber-400/40 bg-black/60 px-4 py-1.5 backdrop-blur-md">
+          <Sparkles className="h-4 w-4 animate-spin text-amber-400" />
+          <span className="font-mono text-xs font-bold tracking-wider text-amber-300">
+            FEUX D'ARTIFICE RÉELS · {secondsRemaining}s
+          </span>
+          <div className="h-1.5 w-16 overflow-hidden rounded-full bg-white/20">
+            <div
+              className="h-full bg-amber-400 transition-all duration-1000 ease-linear"
+              style={{ width: `${(secondsRemaining / 5) * 100}%` }}
+            />
+          </div>
+        </div>
+
         <button
           type="button"
           onClick={onClose}
-          aria-label="Fermer la fenêtre de réussite"
-          className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+          aria-label="Fermer les feux d'artifice"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white transition-colors hover:bg-white/20"
         >
           <X className="h-5 w-5" />
         </button>
+      </header>
 
-        <div className="mb-5 flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
-            <Star className="h-6 w-6 fill-current" />
-          </div>
-          <div>
-            <p className="text-xs font-medium text-blue-700 dark:text-violet-300">
-              Module {moduleLetter} terminé · Étoile obtenue
-            </p>
-            <h2
-              id="fireworks-modal-title"
-              className="font-display text-2xl font-semibold text-slate-900 dark:text-white"
-            >
-              Bravo pour « {moduleTitle} »
-            </h2>
-          </div>
+      {/* Centered Celebration Banner (Glassmorphism on Black Screen) */}
+      <div className="relative z-10 my-auto w-full max-w-md rounded-3xl border border-white/15 bg-black/70 p-6 text-center shadow-2xl backdrop-blur-xl sm:p-8">
+        <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lg animate-bounce-fun">
+          <Star className="h-8 w-8 fill-current" />
         </div>
 
-        <div className="mb-6 grid grid-cols-2 gap-4 border-y border-slate-200 py-4 dark:border-slate-800">
-          <div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Score au quiz</p>
-            <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums dark:text-white">
-              {score} / {totalQuestions}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Récompense gagnée</p>
-            <p className="font-mono text-2xl font-semibold text-violet-700 tabular-nums dark:text-violet-300">
-              +{xpEarned} XP
-            </p>
-          </div>
-        </div>
+        <p className="text-xs font-bold uppercase tracking-wider text-amber-400">
+          {moduleLetter === '★' ? 'Célébration Magique' : `Module ${moduleLetter} Validé !`}
+        </p>
+        <h2 id="fireworks-title" className="font-display mt-1 text-2xl font-bold text-white sm:text-3xl">
+          {moduleTitle}
+        </h2>
 
-        {unlockedBadges.length > 0 && (
-          <div className="mb-6 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 dark:border-indigo-800 dark:bg-indigo-950/40">
-            <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-indigo-800 dark:text-indigo-200">
-              <Award className="h-4 w-4" />
-              <span>Nouveau badge débloqué</span>
-            </div>
-            <ul className="space-y-2">
-              {unlockedBadges.map((b) => (
-                <li key={b.id} className="text-sm text-slate-700 dark:text-slate-200">
-                  <span className="font-semibold">{b.title}</span> — {b.description}
-                </li>
-              ))}
-            </ul>
+        {xpEarned > 0 && (
+          <div className="mt-4 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/10 px-4 py-2">
+            <span className="text-xs text-slate-300">Récompense :</span>
+            <span className="font-mono text-lg font-bold text-amber-300">+{xpEarned} XP</span>
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setBurstTrigger((prev) => prev + 1)}
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 whitespace-nowrap shrink-0 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            <Sparkles className="h-4 w-4 text-amber-500" />
-            <span>Relancer les feux d'artifice</span>
-          </button>
+        {unlockedBadges.length > 0 && (
+          <div className="mt-4 rounded-xl border border-indigo-500/40 bg-indigo-950/60 p-3 text-left">
+            <p className="text-xs font-semibold text-indigo-300">Badge débloqué :</p>
+            <p className="text-sm font-bold text-white">{unlockedBadges[0].title}</p>
+          </div>
+        )}
 
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           {hasNextModule ? (
             <button
               type="button"
               onClick={onNextModule}
-              className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2 text-sm font-semibold text-white transition-colors hover:from-blue-700 hover:to-violet-700 whitespace-nowrap shrink-0"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-500 to-violet-600 px-6 py-2.5 text-xs font-bold text-white shadow-lg transition-transform hover:scale-105 active:scale-95"
             >
               <span>Module suivant</span>
               <ArrowRight className="h-4 w-4" />
@@ -240,7 +349,7 @@ export function FireworksCanvas({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2 text-sm font-semibold text-white transition-colors hover:from-blue-700 hover:to-violet-700 whitespace-nowrap shrink-0"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-6 py-2.5 text-xs font-bold text-white shadow-lg transition-transform hover:scale-105 active:scale-95"
             >
               <RotateCcw className="h-4 w-4" />
               <span>Continuer l'exploration</span>
@@ -248,6 +357,11 @@ export function FireworksCanvas({
           )}
         </div>
       </div>
+
+      {/* Bottom Hint */}
+      <footer className="relative z-10 text-center text-xs text-white/50">
+        Fermeture automatique dans {secondsRemaining} seconde{secondsRemaining > 1 ? 's' : ''} ou appuyez sur Échap
+      </footer>
     </div>
   );
 }

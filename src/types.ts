@@ -12,7 +12,19 @@ export type VisualTheme =
   | 'food'
   | 'emotion';
 
-export type ThemeVariant = 'sapphire' | 'ocean' | 'royal';
+export type ThemeVariant =
+  | 'sapphire'
+  | 'ocean'
+  | 'royal'
+  | 'emerald'
+  | 'sunset'
+  | 'candy'
+  | 'galaxy'
+  | 'gold'
+  | 'volcano'
+  | 'mint'
+  | 'lavender'
+  | 'cyber';
 
 export interface AudioSettings {
   volume: number; // 0.1 - 1.0
@@ -44,11 +56,13 @@ export interface DictionaryWord {
   phonetic: string;
   definition: string;
   example: string;
+  examples?: string[];
   arabic: string;
   arabicTransliteration: string;
   visualTheme: VisualTheme;
   motif: string;
   imageUrl?: string;
+  sources?: Array<{ title: string; url: string }>;
   difficulty?: 'facile' | 'moyen' | 'difficile' | 'expert';
 }
 
@@ -76,7 +90,10 @@ export interface UserProgress {
   hasSetUsername: boolean;
   xp: number;
   learnedWordIds: string[];
+  favoriteWordIds: string[];
   customWords: DictionaryWord[];
+  wordOverrides?: Record<string, DictionaryWord>;
+  deletedWordIds?: string[];
   moduleProgress: Record<string, ModuleProgress>;
   unlockedBadges: string[];
   aiSessionsCount: number;
