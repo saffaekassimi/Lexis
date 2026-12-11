@@ -42,6 +42,7 @@ import {
 } from './utils/storage';
 import { setActiveAudioSettings } from './utils/speech';
 import { playClickPop } from './utils/funAudio';
+import { lookupDictionaryWord } from './utils/clientDictionaryLookup';
 import { AboutView } from './components/AboutView';
 import { AiTutorView } from './components/AiTutorView';
 import { DictionaryWorkspace } from './components/DictionaryWorkspace';
@@ -260,45 +261,37 @@ export default function App() {
 
   const handleUpdateWord = async (originalWord: DictionaryWord, newQuery: string) => {
     if (!newQuery.trim()) return;
-    const response = await fetch('/api/dictionary/lookup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: newQuery.trim() }),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      const msg = data.error || 'Erreur lors de la mise à jour du mot.';
+    try {
+      const data = await lookupDictionaryWord(newQuery.trim());
+      const updatedWord: DictionaryWord = {
+        ...originalWord,
+        word: data.word,
+        partOfSpeech: data.partOfSpeech,
+        phonetic: data.phonetic,
+        definition: data.definition,
+        example: data.example,
+        examples: data.examples,
+        arabic: data.arabic,
+        arabicTransliteration: data.arabicTransliteration,
+        visualTheme: resolveVisualTheme(data.category, 'literature'),
+        motif: data.imageUrl ? 'custom' : 'dictionary',
+        imageUrl: data.imageUrl,
+        sources: data.sources,
+      };
+      commitProgress((prev) => ({
+        ...prev,
+        wordOverrides: {
+          ...(prev.wordOverrides || {}),
+          [originalWord.id]: updatedWord,
+        },
+      }));
+      setToastText(`« ${updatedWord.word} » mis à jour avec succès !`);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Erreur lors de la mise à jour du mot.';
       setToastText(msg);
-      throw new Error(msg);
+      throw err;
     }
-    const examples = Array.isArray(data.examples)
-      ? data.examples.map(String).filter(Boolean)
-      : data.example
-      ? [String(data.example)]
-      : [];
-    const updatedWord: DictionaryWord = {
-      ...originalWord,
-      word: data.word,
-      partOfSpeech: data.partOfSpeech,
-      phonetic: data.phonetic,
-      definition: data.definition,
-      example: examples[0] || data.example,
-      examples,
-      arabic: data.arabic,
-      arabicTransliteration: data.arabicTransliteration,
-      visualTheme: resolveVisualTheme(data.category, 'literature'),
-      motif: data.imageUrl ? 'custom' : 'dictionary',
-      imageUrl: typeof data.imageUrl === 'string' && data.imageUrl ? data.imageUrl : undefined,
-      sources: Array.isArray(data.sources) ? data.sources : undefined,
-    };
-    commitProgress((prev) => ({
-      ...prev,
-      wordOverrides: {
-        ...(prev.wordOverrides || {}),
-        [originalWord.id]: updatedWord,
-      },
-    }));
-    setToastText(`« ${updatedWord.word} » mis à jour avec succès !`);
   };
 
   const handleAddWordToDifficulty = async (
@@ -307,45 +300,37 @@ export default function App() {
     query: string,
   ) => {
     if (!query.trim()) return;
-    const response = await fetch('/api/dictionary/lookup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: query.trim() }),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      const msg = data.error || 'Erreur lors de l’ajout du mot.';
+    try {
+      const data = await lookupDictionaryWord(query.trim());
+      const newWord: DictionaryWord = {
+        id: `custom-${letter.toLowerCase()}-${String(data.word || query).toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
+        letter: letter.toUpperCase(),
+        word: data.word,
+        partOfSpeech: data.partOfSpeech,
+        phonetic: data.phonetic,
+        definition: data.definition,
+        example: data.example,
+        examples: data.examples,
+        arabic: data.arabic,
+        arabicTransliteration: data.arabicTransliteration,
+        visualTheme: resolveVisualTheme(data.category, 'literature'),
+        motif: 'custom',
+        imageUrl: data.imageUrl,
+        sources: data.sources,
+        difficulty,
+      };
+      commitProgress((prev) => ({
+        ...prev,
+        customWords: [newWord, ...(prev.customWords || [])],
+        deletedWordIds: (prev.deletedWordIds || []).filter((id) => id !== newWord.id),
+      }));
+      setToastText(`« ${newWord.word} » ajouté en ${difficulty} !`);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Erreur lors de l’ajout du mot.';
       setToastText(msg);
-      throw new Error(msg);
+      throw err;
     }
-    const examples = Array.isArray(data.examples)
-      ? data.examples.map(String).filter(Boolean)
-      : data.example
-      ? [String(data.example)]
-      : [];
-    const newWord: DictionaryWord = {
-      id: `custom-${letter.toLowerCase()}-${String(data.word || query).toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
-      letter: letter.toUpperCase(),
-      word: data.word,
-      partOfSpeech: data.partOfSpeech,
-      phonetic: data.phonetic,
-      definition: data.definition,
-      example: examples[0] || data.example,
-      examples,
-      arabic: data.arabic,
-      arabicTransliteration: data.arabicTransliteration,
-      visualTheme: resolveVisualTheme(data.category, 'literature'),
-      motif: 'custom',
-      imageUrl: typeof data.imageUrl === 'string' && data.imageUrl ? data.imageUrl : undefined,
-      sources: Array.isArray(data.sources) ? data.sources : undefined,
-      difficulty,
-    };
-    commitProgress((prev) => ({
-      ...prev,
-      customWords: [newWord, ...(prev.customWords || [])],
-      deletedWordIds: (prev.deletedWordIds || []).filter((id) => id !== newWord.id),
-    }));
-    setToastText(`« ${newWord.word} » ajouté en ${difficulty} !`);
   };
 
   const handleDeleteWord = (word: DictionaryWord) => {

@@ -17,6 +17,7 @@ import { ALPHABET_MODULES, ALL_WORDS } from '../data/dictionary';
 import { countCompletedModules, countStars, getScholarLevel } from '../data/badges';
 import type { DictionaryWord, UserProgress, VisualTheme } from '../types';
 import { isSpeechSupported, speakText } from '../utils/speech';
+import { lookupDictionaryWord } from '../utils/clientDictionaryLookup';
 import { ModuleQuiz } from './ModuleQuiz';
 import { WordIllustration } from './WordIllustration';
 
@@ -135,6 +136,10 @@ export function DictionaryWorkspace({
     setAddError(null);
     try {
       await onAddWordToDifficulty(activeModule.letter, addingDifficulty, addInputValue.trim());
+      if (moduleFilter === 'learned' || moduleFilter === 'favorites') {
+        setModuleFilter('all');
+      }
+      setModuleSearch('');
       setAddingDifficulty(null);
       setAddInputValue('');
     } catch (err) {
@@ -202,26 +207,12 @@ export function DictionaryWorkspace({
     setLookupResult(null);
 
     try {
-      const response = await fetch('/api/dictionary/lookup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: lookupQuery.trim() }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Recherche impossible pour le moment.');
-      }
+      const data = await lookupDictionaryWord(lookupQuery.trim());
       const firstLetter = String(data.word || 'A')
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .charAt(0)
         .toUpperCase();
-
-      const examples = Array.isArray(data.examples)
-        ? data.examples.map(String).filter(Boolean)
-        : data.example
-        ? [String(data.example)]
-        : [];
 
       const wordObj: DictionaryWord = {
         id: `custom-${String(data.word || lookupQuery).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
@@ -230,14 +221,14 @@ export function DictionaryWorkspace({
         partOfSpeech: data.partOfSpeech,
         phonetic: data.phonetic,
         definition: data.definition,
-        example: examples[0] || data.example,
-        examples,
+        example: data.example,
+        examples: data.examples,
         arabic: data.arabic,
         arabicTransliteration: data.arabicTransliteration,
         visualTheme: resolveVisualTheme(data.category, 'literature'),
         motif: data.imageUrl ? 'custom' : 'dictionary',
-        imageUrl: typeof data.imageUrl === 'string' && data.imageUrl ? data.imageUrl : undefined,
-        sources: Array.isArray(data.sources) ? data.sources : undefined,
+        imageUrl: data.imageUrl,
+        sources: data.sources,
       };
       setLookupResult(wordObj);
     } catch (err) {

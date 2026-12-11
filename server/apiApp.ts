@@ -7,7 +7,7 @@ import {
   buildContextPhotoUrl,
   hasObjectRemap,
   isInherentlyHumanWord,
-} from '../src/utils/wordImage';
+} from '../src/utils/wordImage.ts';
 
 const DATA_DIR = process.env.VERCEL
   ? '/tmp/lexis-data'
